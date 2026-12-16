@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La fila de los 100 bebés · Soy Numerito</title>
+<meta name="description" content="Simulador gratis de percentiles: escribe un peso y mira en qué puesto de una fila de 100 bebés de seis meses cae y en qué percentil queda. Con cuatro retos: el 15, el 50, el 90 y por qué percentil no es porcentaje.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  .ventana { background: var(--blanco); border: var(--borde); border-radius: 20px; box-shadow: var(--sombra); overflow: hidden; }
+  .ventana-barra { background: var(--tinta); color: var(--papel); display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 15px; }
+  .ventana-barra i { width: 12px; height: 12px; border-radius: 50%; display: block; flex: none; }
+  .ventana-barra span { margin-left: 8px; }
+  .ventana-cuerpo { padding: 18px 16px 16px; display: grid; gap: 16px; min-width: 0; }
+
+  .entrada { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .entrada label { font-weight: 800; font-size: 18px; }
+  .peso { display: flex; align-items: center; gap: 6px; }
+  .peso input { width: 6.2em; font: inherit; font-size: 28px; font-weight: 800; text-align: center; padding: 4px 8px;
+    border: var(--borde); border-radius: 14px; background: var(--amarillo); color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .peso input:focus-visible { outline: 4px solid var(--azul); outline-offset: 2px; }
+  .peso span { font-size: 22px; font-weight: 800; }
+  .paso { width: 44px; height: 44px; border: var(--borde); border-radius: 12px; background: var(--blanco); font: inherit; font-size: 24px;
+    font-weight: 800; cursor: pointer; box-shadow: 3px 3px 0 var(--tinta); line-height: 1; color: var(--tinta); }
+  .paso:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--tinta); }
+  .aviso-rango { color: var(--coral); font-weight: 700; font-size: 15px; margin: 0; min-height: 1.2em; }
+
+  .marcadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+  .marca { border: var(--borde); border-radius: 16px; box-shadow: 4px 4px 0 var(--tinta); padding: 8px 14px 10px; background: var(--blanco); display: grid; gap: 2px; }
+  .marca.pc { background: var(--amarillo); }
+  .marca span { font-size: 15px; font-weight: 700; }
+  .marca b { font-size: clamp(30px, 7.5vw, 42px); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .marca small { font-size: 14px; font-weight: 700; color: var(--gris); }
+
+  .grafico { position: relative; user-select: none; -webkit-user-select: none; }
+  .grafico svg { display: block; width: 100%; overflow: visible; }
+  .grafico text { font-family: var(--letra); }
+  .barra { cursor: pointer; }
+  .pista { color: var(--gris); font-size: 14px; margin: 0; }
+
+  .atajos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .atajos .boton { font-size: 15px; padding: 6px 12px; }
+
+  .comentario { display: flex; gap: 14px; align-items: flex-end; margin: 26px 0 0; }
+  .comentario svg { width: 64px; flex: none; }
+  .burbuja { position: relative; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 12px 16px;
+    box-shadow: 4px 4px 0 var(--tinta); font-size: 17px; min-width: 0; margin: 0; }
+  .burbuja::before { content: ''; position: absolute; left: -14px; bottom: 16px; border: 7px solid transparent; border-right: 10px solid var(--tinta); }
+
+  /* Retos */
+  .retos { margin-top: 30px; display: grid; gap: 14px; }
+  .retos > h2 { margin: 0; font-size: 26px; }
+  .retos > p { margin: 0; }
+  .lista-retos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .reto { background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; align-content: start; min-width: 0; }
+  .reto > * { min-width: 0; }
+  .reto.hecho { background: #E3F7EC; }
+  .casilla { grid-row: span 3; width: 40px; height: 40px; border: 4px solid var(--tinta); border-radius: 10px; background: var(--blanco);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; line-height: 1; color: var(--tinta); }
+  .reto.hecho .casilla { background: var(--verde); }
+  .reto b { font-size: 18px; line-height: 1.25; }
+  .reto .ayuda { font-size: 15px; color: var(--gris); margin: 0; }
+  .reto .porque { font-size: 15px; margin: 2px 0 0; font-weight: 700; }
+  .reto .porque:empty { display: none; }
+  .marcador { font-weight: 800; }
+  .leccion { background: var(--verde); border: var(--borde); border-radius: 18px; box-shadow: var(--sombra); padding: 14px 18px; margin: 0; font-size: 18px; font-weight: 700; }
+  .leccion[hidden] { display: none; }
+
+  .no-dice { margin-top: 30px; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 18px; display: grid; gap: 8px; }
+  .no-dice h2 { margin: 0; }
+  .no-dice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+  .cuentas { margin-top: 26px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--blanco); padding: 10px 16px; }
+  .cuentas summary { font-weight: 800; font-size: 18px; cursor: pointer; }
+  .cuentas p { margin: 10px 0 0; }
+  @media (max-width: 520px) {
+    .ventana-cuerpo { padding: 14px 10px 14px; }
+    .ventana-barra { font-size: 13px; }
+    .peso input { font-size: 24px; width: 5.6em; }
+  }
+</style>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d432578ac00f445d86047dc522d7f8a1"}'></script><!-- End Cloudflare Web Analytics -->
+</head>
+<body>
+<div class="pagina">
+  <header class="cabecera">
+    <a class="logo" href="./" title="Ir a la portada">
+      <svg viewBox="0 0 220 300" aria-hidden="true"><path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="14" stroke-linejoin="round"/></svg>
+      soy numerito
+    </a>
+    <nav class="volver-grupo" aria-label="Volver"><a class="volver" href="./">Inicio</a><a class="volver" href="./#simuladores">← Todos los simuladores</a></nav>
+  </header>
+
+  <h1>La fila de los 100 bebés</h1>
+  <p class="entradilla">Cien niñas de seis meses, ordenadas de la que menos pesa a la que más. Escribe un peso y mira en qué puesto de la fila cae y cuántas de las cien pesan menos: ese es su percentil. Arranca con Noa, la del vídeo.</p>
+
+  <div class="ventana">
+    <div class="ventana-barra" aria-hidden="true"><i style="background:var(--coral)"></i><i style="background:var(--amarillo)"></i><i style="background:var(--verde)"></i><span>Simulador · La fila de los 100 bebés</span></div>
+    <div class="ventana-cuerpo">
+      <div class="entrada">
+        <label for="peso">Peso</label>
+        <div class="peso">
+          <button class="paso" id="menos" type="button" aria-label="Cien gramos menos">−</button>
+          <input id="peso" type="text" inputmode="decimal" autocomplete="off" value="6,4" aria-describedby="aviso">
+          <span>kg</span>
+          <button class="paso" id="mas" type="button" aria-label="Cien gramos más">+</button>
+        </div>
+      </div>
+      <p class="aviso-rango" id="aviso" aria-live="polite"></p>
+
+      <div class="marcadores" aria-live="polite">
+        <div class="marca pc"><span>Percentil</span><b id="v-pc"></b><small id="v-pc-txt"></small></div>
+        <div class="marca"><span>Puesto en la fila</span><b id="v-puesto"></b><small id="v-puesto-txt"></small></div>
+      </div>
+
+      <div class="grafico" id="grafico">
+        <svg id="svg" role="img" aria-label="Fila de cien bebés ordenadas por peso. Las que pesan menos que el valor escrito salen en azul."></svg>
+      </div>
+      <p class="pista">Cada barra es una bebé; cuanto más alta, más pesa. Las azules pesan menos que el peso que has escrito. También puedes tocar una barra para ver su peso.</p>
+
+      <div class="atajos">
+        <button class="boton" id="b-noa" type="button">Volver a Noa (6,4 kg)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="comentario">
+    <svg viewBox="0 0 220 300" aria-hidden="true">
+      <path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>
+      <ellipse cx="102" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="106" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="140" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="144" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="94" cy="166" rx="9" ry="6" fill="#FF8A8A"/><ellipse cx="150" cy="166" rx="9" ry="6" fill="#FF8A8A"/>
+      <path d="M110 164 Q122 180 134 164" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <p class="burbuja" id="v-comentario" aria-live="polite"></p>
+  </div>
+
+  <section class="retos" aria-labelledby="t-retos">
+    <h2 id="t-retos">Cuatro retos <span class="marcador" id="v-marcador"></span></h2>
+    <p>Cambia el peso de arriba. Cada reto se marca solo con un ✔ cuando lo consigues.</p>
+    <ol class="lista-retos" id="retos"></ol>
+    <p class="leccion" id="leccion" hidden>¡Cuatro de cuatro! La lección: el percentil es un puesto en la fila. Dice qué parte del grupo queda por debajo; no es una nota ni un porcentaje del peso.</p>
+  </section>
+
+  <section class="no-dice" aria-labelledby="t-no-dice">
+    <h2 id="t-no-dice">Lo que el percentil no dice</h2>
+    <ul>
+      <li><b>No es una nota.</b> El percentil 90 no es un 9 sobre 10 y el 15 no es un suspenso: alguien tiene que ocupar cada puesto de la fila.</li>
+      <li><b>No es un porcentaje del peso.</b> Estar en el percentil 15 no es pesar un 15 % menos: Noa pesa unos 900 gramos menos que el centro de la fila, alrededor de un 12 %.</li>
+      <li><b>El 50 no es lo ideal.</b> Es el centro de la fila, la mediana. La mayoría de las bebés quedan por encima o por debajo.</li>
+      <li><b>No dice si algo va bien o mal.</b> Este simulador solo explica qué significa el número. Si el percentil de tu bebé te preocupa, pregunta a su pediatra.</li>
+    </ul>
+  </section>
+
+  <details class="cuentas">
+    <summary>Ver las cuentas</summary>
+    <p>Aquí el percentil se cuenta como en el vídeo: <b>cuántas de las cien bebés pesan menos</b> que el peso que escribes. Si hay varias bebés con el mismo peso, ninguna cuenta como «menos», así que el puesto es el primero libre detrás de las que pesan menos.</p>
+    <p>Hay otras formas de calcular percentiles y, con cien datos, pueden cambiar el resultado en uno o dos puntos. La idea es la misma.</p>
+    <p>Los cien pesos son inventados, elegidos para parecerse a los patrones de crecimiento de la OMS para niñas de seis meses. Las curvas de verdad se hacen con miles de niños y niñas y se suavizan con un modelo, así que no son una fila literal como esta.</p>
+  </details>
+
+  <footer class="pie">
+    <span>Lo explicamos en el vídeo «Qué es un percentil» del canal <a href="https://www.youtube.com/@soynumerito">Soy Numerito en YouTube</a>.</span>
+    <span>Las cien bebés y sus pesos son inventados para el ejemplo. Esto no es consejo médico.</span>
+    <span>Esta página no usa cookies ni guarda nada: todo se calcula en tu navegador.</span>
+    <span>© 2026 Soy Numerito. Todos los derechos reservados: no se permite copiar ni reutilizar este simulador, sus textos ni sus diseños sin permiso por escrito.</span>
+  </footer>
+</div>
+<script>
+// ---- CÁLCULOS (sin nada de la página: las pruebas los cargan con node) ----
+const Fila = (() => {
+  // Cien niñas de seis meses, en kg, ordenadas. Cuantiles de la tabla LMS de la OMS (L −0,0756; M 7,297; S 0,12204) redondeados,
+  // ajustados a las cifras del vídeo: puesto 1 = 5,5; Noa, puesto 16 = 6,4; centro = 7,3; puesto 91 = 8,5; puesto 100 = 9,6.
+  const PESOS = [5.5, 5.6, 5.8, 5.9, 5.9, 6.0, 6.1, 6.1, 6.2, 6.2, 6.3, 6.3, 6.3, 6.3, 6.3, 6.4, 6.5, 6.5, 6.5, 6.6, 6.6, 6.6, 6.7, 6.7, 6.7,
+    6.7, 6.8, 6.8, 6.8, 6.8, 6.9, 6.9, 6.9, 6.9, 7.0, 7.0, 7.0, 7.0, 7.0, 7.1, 7.1, 7.1, 7.1, 7.2, 7.2, 7.2, 7.2, 7.2, 7.2, 7.2,
+    7.3, 7.3, 7.4, 7.4, 7.4, 7.4, 7.4, 7.5, 7.5, 7.5, 7.5, 7.6, 7.6, 7.6, 7.6, 7.7, 7.7, 7.7, 7.7, 7.8, 7.8, 7.8, 7.9, 7.9, 7.9,
+    7.9, 8.0, 8.0, 8.0, 8.1, 8.1, 8.1, 8.2, 8.2, 8.3, 8.3, 8.4, 8.4, 8.4, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.0, 9.1, 9.3, 9.5, 9.6];
+  const MIN = 4.0, MAX = 11.0, CENTRO = 7.3, NOA = 6.4;
+  const dg = (kg) => Math.round(kg * 10);                 // décimas de kilo como enteros: sin errores de coma flotante
+  /** Cuántas de las cien pesan menos que `kg` (= el percentil con la cuenta del vídeo). */
+  const percentil = (kg) => PESOS.filter((x) => dg(x) < dg(kg)).length;
+  const fmt = (x, dec = 1) => x.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  /** Lee «6,4», «6.4» o «6400 g»; devuelve kg con una décima o null. */
+  function leer(txt) {
+    const t = String(txt).trim().toLowerCase().replace(/\s/g, '').replace(',', '.');
+    const g = t.match(/^(\d+(?:\.\d+)?)g$/);
+    let n = g ? parseFloat(g[1]) / 1000 : parseFloat(t.replace(/kg$/, ''));
+    if (!isFinite(n)) return null;
+    if (n > 100) n = n / 1000;                            // han escrito gramos sin «g»
+    return Math.round(n * 10) / 10;
+  }
+  return { PESOS, MIN, MAX, CENTRO, NOA, dg, percentil, fmt, leer };
+})();
+// ---- FIN CÁLCULOS ----
+(() => {
+  const { PESOS, MIN, MAX, CENTRO, NOA, dg, percentil, fmt, leer } = Fila;
+  const C = { tinta: '#141414', azul: '#3A5BFF', coral: '#FF5A36', amarillo: '#FFD23F', verde: '#22C27A', linea: '#D9CFBB', gris: '#6E6658', barra: '#B9AF9C' };
+  const $ = (id) => document.getElementById(id);
+  const svg = $('svg'), input = $('peso');
+  let kg = NOA, movido = false, logro = null;
+
+  const RETOS = [
+    { titulo: 'El centro de la fila',
+      meta: 'Encuentra un peso que esté en el percentil 50.',
+      ayuda: 'Pista: tiene que haber 50 bebés por debajo y 50 por encima.',
+      vale: () => percentil(kg) === 50,
+      porque: () => `✔ Con ${fmt(kg)} kg, 50 de cada 100 pesan menos. El percentil 50 es el centro de la fila: la mediana.` },
+    { titulo: 'La de la sala de espera',
+      meta: 'Encuentra un peso que esté en el percentil 90.',
+      ayuda: 'Pista: sube el peso hasta que solo queden 10 bebés por delante.',
+      vale: () => percentil(kg) === 90,
+      porque: () => `✔ Con ${fmt(kg)} kg, 90 de cada 100 pesan menos. No es un 9 sobre 10: es el puesto 91 de la fila.` },
+    { titulo: 'Más que todas',
+      meta: 'Encuentra un peso con las cien bebés por debajo.',
+      ayuda: 'Pista: la que más pesa de la fila tiene 9,6 kg.',
+      vale: () => percentil(kg) === 100,
+      porque: () => `✔ Con ${fmt(kg)} kg pesa más que las cien. Ojo: la última de la fila, con 9,6 kg, tiene 99 por debajo, así que está en el 99.` },
+    { titulo: 'Un 15 % menos',
+      meta: 'Escribe un peso un 15 % menor que el centro de la fila (7,3 kg) y mira su percentil.',
+      ayuda: 'Pista: el 15 % de 7,3 es 1,1 kg, más o menos.',
+      vale: () => dg(kg) === 62,
+      porque: () => `✔ 6,2 kg es un 15 % menos que el centro, pero su percentil es el ${percentil(6.2)}, no el 15. Percentil no es porcentaje.` },
+  ];
+  const hecho = RETOS.map(() => false), porque = RETOS.map(() => '');
+
+  // ---------- el gráfico ----------
+  let geo = null;
+  function medir() {
+    const ancho = $('grafico').clientWidth, estrecho = ancho < 520;
+    const m = { izq: estrecho ? 30 : 40, der: estrecho ? 8 : 16, arr: 46, aba: 52 };
+    geo = { ancho, estrecho, m, pw: ancho - m.izq - m.der, ph: estrecho ? 170 : 220 };
+    geo.alto = m.arr + geo.ph + m.aba; geo.base = m.arr + geo.ph;
+  }
+  const yk = (k) => geo.base - ((k - 5) / (10 - 5)) * geo.ph;         // eje de 5 a 10 kg
+  const xb = (i) => geo.m.izq + (i / 100) * geo.pw;
+  function base() {
+    const { ancho, alto, m, pw, estrecho } = geo, w = pw / 100;
+    let s = '';
+    for (let k = 5; k <= 10; k++) {
+      s += `<line x1="${m.izq}" x2="${m.izq + pw}" y1="${yk(k)}" y2="${yk(k)}" stroke="${C.linea}" stroke-width="1.5"/>`;
+      s += `<text x="${m.izq - 6}" y="${yk(k) + 4}" text-anchor="end" font-size="${estrecho ? 11 : 13}" font-weight="700" fill="${C.gris}">${k}</text>`;
+    }
+    s += `<text x="${m.izq - 6}" y="${m.arr - 30}" text-anchor="start" font-size="${estrecho ? 11 : 13}" font-weight="800" fill="${C.tinta}">kg</text>`;
+    PESOS.forEach((p, i) => {
+      s += `<rect class="barra" data-i="${i}" x="${xb(i) + w * 0.12}" y="${yk(p)}" width="${Math.max(1, w * 0.76)}" height="${geo.base - yk(p)}" rx="${Math.min(2, w / 4)}"/>`;
+    });
+    s += `<line x1="${m.izq}" x2="${m.izq + pw}" y1="${geo.base}" y2="${geo.base}" stroke="${C.tinta}" stroke-width="3" stroke-linecap="round"/>`;
+    s += `<text x="${m.izq}" y="${geo.base + 22}" font-size="${estrecho ? 12 : 13}" font-weight="700" fill="${C.gris}">← puesto 1 · menos peso</text>`;
+    s += `<text x="${m.izq + pw}" y="${geo.base + 22}" text-anchor="end" font-size="${estrecho ? 12 : 13}" font-weight="700" fill="${C.gris}">más peso · puesto 100 →</text>`;
+    s += `<g id="marca"><line id="marca-l" stroke="${C.coral}" stroke-width="4" stroke-linecap="round"/>
+      <line id="marca-h" stroke="${C.coral}" stroke-width="3" stroke-dasharray="6 5"/>
+      <rect id="marca-r" height="28" rx="8" fill="${C.coral}" stroke="${C.tinta}" stroke-width="2.5"/>
+      <text id="marca-t" text-anchor="middle" font-size="${estrecho ? 13 : 15}" font-weight="800" fill="#fff"></text></g>`;
+    svg.setAttribute('viewBox', `0 0 ${ancho} ${alto}`);
+    svg.setAttribute('height', alto);
+    svg.innerHTML = s;
+  }
+  function dibujar(pc) {
+    if (!geo) return;
+    svg.querySelectorAll('.barra').forEach((b, i) => b.setAttribute('fill', dg(PESOS[i]) < dg(kg) ? C.azul : C.barra));
+    // la marca va justo detrás de las que pesan menos (entre la barra pc y la pc+1)
+    const x = xb(pc), y = yk(Math.min(Math.max(kg, 5), 10));
+    $('marca-l').setAttribute('x1', x); $('marca-l').setAttribute('x2', x);
+    $('marca-l').setAttribute('y1', geo.m.arr - 6); $('marca-l').setAttribute('y2', geo.base);
+    $('marca-h').setAttribute('x1', geo.m.izq); $('marca-h').setAttribute('x2', geo.m.izq + geo.pw);
+    $('marca-h').setAttribute('y1', y); $('marca-h').setAttribute('y2', y);
+    const t = `${fmt(kg)} kg`, tw = t.length * (geo.estrecho ? 8 : 9) + 18;
+    const cx = Math.min(Math.max(x, geo.m.izq + tw / 2), geo.m.izq + geo.pw - tw / 2);
+    $('marca-r').setAttribute('x', cx - tw / 2); $('marca-r').setAttribute('width', tw); $('marca-r').setAttribute('y', geo.m.arr - 36);
+    $('marca-t').setAttribute('x', cx); $('marca-t').setAttribute('y', geo.m.arr - 17); $('marca-t').textContent = t;
+  }
+
+  // ---------- textos ----------
+  function pintar() {
+    const pc = percentil(kg);
+    $('v-pc').textContent = pc;
+    $('v-pc-txt').textContent = `${pc} de cada 100 pesan menos`;
+    $('v-puesto').textContent = pc + 1 > 100 ? 'detrás de la 100' : `${pc + 1}.º`;
+    $('v-puesto-txt').textContent = pc === 0 ? 'nadie pesa menos' : pc === 100 ? 'pesa más que las cien' : `después de ${pc} ${pc === 1 ? 'bebé' : 'bebés'}`;
+    input.setAttribute('aria-label', `Peso en kilos: ${fmt(kg)}`);
+    dibujar(pc);
+    pintarRetos();
+  }
+  function pintarRetos() {
+    $('retos').innerHTML = RETOS.map((r, k) => `
+      <li class="reto${hecho[k] ? ' hecho' : ''}" id="reto-${k + 1}">
+        <span class="casilla" aria-hidden="true">${hecho[k] ? '✔' : ''}</span>
+        <b>${k + 1}. ${r.titulo}<span class="saltar">${hecho[k] ? ' (conseguido)' : ' (pendiente)'}</span></b>
+        <p class="ayuda">${r.meta} ${hecho[k] ? '' : r.ayuda}</p>
+        <p class="porque">${porque[k]}</p>
+      </li>`).join('');
+    $('v-marcador').textContent = `· ${hecho.filter(Boolean).length} de 4 ✔`;
+    $('leccion').hidden = !hecho.every(Boolean);
+    $('v-comentario').textContent = comentario();
+  }
+  function revisarRetos() {
+    if (!movido) return;
+    let nuevo = -1;
+    RETOS.forEach((r, k) => { if (!hecho[k] && r.vale()) { hecho[k] = true; porque[k] = r.porque(); nuevo = k; } });
+    if (nuevo >= 0) { logro = { k: nuevo, en: dg(kg) }; pintarRetos(); }
+  }
+  function comentario() {
+    const pc = percentil(kg);
+    if (logro && logro.en === dg(kg)) {
+      if (hecho.every(Boolean)) return '¡Cuatro de cuatro! Un percentil es un puesto en la fila: dice cuántas quedan por debajo, no si algo va bien o mal.';
+      return porque[logro.k].replace(/^✔ /, `¡Reto ${logro.k + 1} conseguido! `);
+    }
+    if (!movido || dg(kg) === dg(NOA)) return 'Esta es Noa: 6,4 kg y el puesto 16 de la fila. Quince bebés pesan menos, así que está en el percentil 15. Prueba con otro peso.';
+    const dif = (kg - CENTRO) / CENTRO * 100;
+    const pct = Math.abs(dif) < 0.5 ? 'casi lo mismo que' : `un ${fmt(Math.abs(dif), 0)} % ${dif < 0 ? 'menos' : 'más'} que`;
+    return `Con ${fmt(kg)} kg, ${pc} de cada 100 pesan menos: percentil ${pc}. Pesa ${pct} el centro de la fila (7,3 kg). Fíjate: el percentil y ese porcentaje casi nunca coinciden.`;
+  }
+
+  // ---------- interacción ----------
+  function poner(n, escribir = true) {
+    const v = Math.round(Math.min(MAX, Math.max(MIN, n)) * 10) / 10;
+    $('aviso').textContent = n < MIN || n > MAX ? `Este simulador va de ${fmt(MIN)} a ${fmt(MAX)} kg.` : '';
+    if (escribir) input.value = fmt(v);
+    if (dg(v) === dg(kg)) return;
+    kg = v; movido = true;
+    if (logro && logro.en !== dg(kg)) logro = null;
+    pintar(); revisarRetos();
+  }
+  input.addEventListener('input', () => {
+    const n = leer(input.value);
+    if (n === null) { $('aviso').textContent = input.value.trim() ? 'Escribe un peso en kilos, por ejemplo 7,1.' : ''; return; }
+    poner(n, false);
+  });
+  input.addEventListener('change', () => { const n = leer(input.value); poner(n === null ? kg : n); });
+  input.addEventListener('keydown', (ev) => {
+    const d = { ArrowUp: 0.1, ArrowDown: -0.1 }[ev.key];
+    if (d) { ev.preventDefault(); poner(kg + d); }
+  });
+  $('menos').onclick = () => poner(kg - 0.1);
+  $('mas').onclick = () => poner(kg + 0.1);
+  $('b-noa').onclick = () => { logro = null; poner(NOA); };
+  svg.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.barra');
+    if (b) poner(PESOS[+b.dataset.i]);
+  });
+  new ResizeObserver(() => { medir(); base(); pintar(); }).observe($('grafico'));
+  medir(); base(); pintar();
+})();
+</script>
+</body>
+</html>
