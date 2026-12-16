@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Cuánto te devuelve tu décimo? · Soy Numerito</title>
+<meta name="description" content="Simulador gratis de la Lotería de Navidad: elige cuántos décimos compras, simula 10.000 sorteos con las reglas reales y mira cuánto recuperas de media, la mediana y en cuántos sorteos no cobras nada. Con cuatro retos.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  .ventana { background: var(--blanco); border: var(--borde); border-radius: 20px; box-shadow: var(--sombra); overflow: hidden; }
+  .ventana-barra { background: var(--tinta); color: var(--papel); display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 15px; }
+  .ventana-barra i { width: 12px; height: 12px; border-radius: 50%; display: block; flex: none; }
+  .ventana-barra span { margin-left: 8px; }
+  .ventana-cuerpo { padding: 18px 16px 16px; display: grid; gap: 16px; min-width: 0; }
+
+  .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+  .grupo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .grupo > label, .grupo > span.et { font-weight: 800; font-size: 18px; }
+  .num { display: flex; align-items: center; gap: 6px; }
+  .num output { min-width: 2.2em; text-align: center; font-size: 30px; font-weight: 800; padding: 2px 8px;
+    border: var(--borde); border-radius: 14px; background: var(--amarillo); font-variant-numeric: tabular-nums; }
+  .paso { width: 44px; height: 44px; border: var(--borde); border-radius: 12px; background: var(--blanco); font: inherit; font-size: 24px;
+    font-weight: 800; cursor: pointer; box-shadow: 3px 3px 0 var(--tinta); line-height: 1; color: var(--tinta); }
+  .paso:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--tinta); }
+  .paso:disabled { opacity: .35; cursor: default; }
+  .paga { font-weight: 700; color: var(--gris); }
+  .tipo { display: flex; border: var(--borde); border-radius: 14px; overflow: hidden; box-shadow: 3px 3px 0 var(--tinta); }
+  .tipo button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 12px; border: 0; background: var(--blanco); color: var(--tinta); cursor: pointer; }
+  .tipo button + button { border-left: 3px solid var(--tinta); }
+  .tipo button[aria-pressed="true"] { background: var(--azul); color: #fff; }
+
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .acciones .boton { font-size: 17px; }
+  .boton.principal { background: var(--azul); color: #fff; }
+  .boton:disabled { opacity: .5; cursor: progress; }
+  .estado { font-weight: 700; color: var(--gris); font-size: 15px; margin: 0; min-height: 1.2em; }
+
+  .marcadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+  .marca { border: var(--borde); border-radius: 16px; box-shadow: 4px 4px 0 var(--tinta); padding: 8px 14px 10px; background: var(--blanco); display: grid; gap: 2px; }
+  .marca.media { background: #DCE3FF; }
+  .marca.mediana { background: #D6F4E4; }
+  .marca span { font-size: 15px; font-weight: 700; }
+  .marca b { font-size: clamp(28px, 7vw, 38px); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .marca small { font-size: 14px; font-weight: 700; color: var(--gris); }
+
+  .grafico { position: relative; }
+  .grafico svg { display: block; width: 100%; overflow: visible; }
+  .grafico text { font-family: var(--letra); }
+  .pista { color: var(--gris); font-size: 14px; margin: 0; }
+  .vacio { border: 3px dashed var(--linea, #D9CFBB); border-radius: 16px; padding: 26px 16px; text-align: center; font-weight: 700; color: var(--gris); margin: 0; }
+
+  .esperado { border: var(--borde); border-radius: 16px; background: var(--amarillo); padding: 10px 14px; margin: 0; font-size: 16px; }
+
+  .comentario { display: flex; gap: 14px; align-items: flex-end; margin: 26px 0 0; }
+  .comentario svg { width: 64px; flex: none; }
+  .burbuja { position: relative; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 12px 16px;
+    box-shadow: 4px 4px 0 var(--tinta); font-size: 17px; min-width: 0; margin: 0; }
+  .burbuja::before { content: ''; position: absolute; left: -14px; bottom: 16px; border: 7px solid transparent; border-right: 10px solid var(--tinta); }
+
+  /* Retos */
+  .retos { margin-top: 30px; display: grid; gap: 14px; }
+  .retos > h2 { margin: 0; font-size: 26px; }
+  .retos > p { margin: 0; }
+  .lista-retos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .reto { background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; align-content: start; min-width: 0; }
+  .reto > * { min-width: 0; }
+  .reto.hecho { background: #E3F7EC; }
+  .casilla { grid-row: span 3; width: 40px; height: 40px; border: 4px solid var(--tinta); border-radius: 10px; background: var(--blanco);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; line-height: 1; color: var(--tinta); }
+  .reto.hecho .casilla { background: var(--verde); }
+  .reto b { font-size: 18px; line-height: 1.25; }
+  .reto .ayuda { font-size: 15px; color: var(--gris); margin: 0; }
+  .reto .porque { font-size: 15px; margin: 2px 0 0; font-weight: 700; }
+  .reto .porque:empty { display: none; }
+  .marcador { font-weight: 800; }
+  .leccion { background: var(--verde); border: var(--borde); border-radius: 18px; box-shadow: var(--sombra); padding: 14px 18px; margin: 0; font-size: 18px; font-weight: 700; }
+  .leccion[hidden] { display: none; }
+
+  .no-dice { margin-top: 30px; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 18px; display: grid; gap: 8px; }
+  .no-dice h2 { margin: 0; }
+  .no-dice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+  .cuentas { margin-top: 26px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--blanco); padding: 10px 16px; }
+  .cuentas summary { font-weight: 800; font-size: 18px; cursor: pointer; }
+  .cuentas p { margin: 10px 0 0; }
+  @media (max-width: 520px) {
+    .ventana-cuerpo { padding: 14px 10px 14px; }
+    .ventana-barra { font-size: 13px; }
+    .tipo button { font-size: 14px; padding: 8px 9px; }
+  }
+</style>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d432578ac00f445d86047dc522d7f8a1"}'></script><!-- End Cloudflare Web Analytics -->
+</head>
+<body>
+<div class="pagina">
+  <header class="cabecera">
+    <a class="logo" href="./" title="Ir a la portada">
+      <svg viewBox="0 0 220 300" aria-hidden="true"><path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="14" stroke-linejoin="round"/></svg>
+      soy numerito
+    </a>
+    <nav class="volver-grupo" aria-label="Volver"><a class="volver" href="./">Inicio</a><a class="volver" href="./#simuladores">← Todos los simuladores</a></nav>
+  </header>
+
+  <h1>¿Cuánto te devuelve tu décimo?</h1>
+  <p class="entradilla">Elige cuántos décimos de 20 € compras y simula 10.000 sorteos de Navidad con las reglas de verdad: el Gordo, los demás premios, la pedrea, las aproximaciones, las centenas, las dos últimas cifras y el reintegro. Mira cuánto recuperas de media, la mediana y en cuántos sorteos no cobras nada.</p>
+
+  <div class="ventana">
+    <div class="ventana-barra" aria-hidden="true"><i style="background:var(--coral)"></i><i style="background:var(--amarillo)"></i><i style="background:var(--verde)"></i><span>Simulador · Lotería de Navidad</span></div>
+    <div class="ventana-cuerpo">
+      <div class="controles">
+        <div class="grupo">
+          <span class="et" id="et-dec">Décimos</span>
+          <div class="num" role="group" aria-labelledby="et-dec">
+            <button class="paso" id="menos" type="button" aria-label="Un décimo menos">−</button>
+            <output id="v-n" aria-live="polite">1</output>
+            <button class="paso" id="mas" type="button" aria-label="Un décimo más">+</button>
+          </div>
+          <span class="paga" id="v-paga">pagas 20 €</span>
+        </div>
+        <div class="grupo">
+          <div class="tipo" role="group" aria-label="De qué números">
+            <button type="button" id="t-dist" aria-pressed="true">Números distintos</button>
+            <button type="button" id="t-mismo" aria-pressed="false">Todos del mismo número</button>
+          </div>
+        </div>
+      </div>
+      <div class="acciones">
+        <button class="boton principal" id="simular" type="button">Simular 10.000 sorteos</button>
+        <button class="boton" id="otros" type="button" hidden>10.000 sorteos más</button>
+        <p class="estado" id="estado" aria-live="polite"></p>
+      </div>
+
+      <div id="resultado" hidden>
+        <div class="marcadores">
+          <div class="marca media"><span>Media recuperada</span><b id="v-media"></b><small id="v-media-txt"></small></div>
+          <div class="marca mediana"><span>Mediana</span><b id="v-mediana"></b><small>el sorteo del medio</small></div>
+          <div class="marca"><span>Sorteos sin cobrar nada</span><b id="v-cero"></b><small id="v-cero-txt"></small></div>
+          <div class="marca"><span>Sorteos en que ganas dinero</span><b id="v-gana"></b><small>recuperas más de lo que pagas</small></div>
+        </div>
+        <div class="grafico" id="grafico" style="margin-top:16px">
+          <svg id="svg" role="img" aria-label="Gráfico de barras: en cuántos sorteos recuperas cada cantidad."></svg>
+        </div>
+        <p class="pista" id="pista">Cada barra dice en cuántos de los sorteos recuperaste esa cantidad. La línea verde es la mediana; la azul, la media.</p>
+      </div>
+      <p class="vacio" id="vacio">Elige cuántos décimos y pulsa «Simular 10.000 sorteos».</p>
+      <p class="esperado"><b>Valor esperado: 14 € por décimo</b> antes de impuestos (el 70 % de lo que se juega vuelve en premios). Es la media si se repitiera el sorteo muchísimas veces. Con 10.000 sorteos la media suele salir por debajo: el Gordo y los premios grandes salen tan poco que casi nunca aparecen.</p>
+    </div>
+  </div>
+
+  <div class="comentario">
+    <svg viewBox="0 0 220 300" aria-hidden="true">
+      <path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>
+      <ellipse cx="102" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="106" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="140" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="144" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="94" cy="166" rx="9" ry="6" fill="#FF8A8A"/><ellipse cx="150" cy="166" rx="9" ry="6" fill="#FF8A8A"/>
+      <path d="M110 164 Q122 180 134 164" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <p class="burbuja" id="v-comentario" aria-live="polite"></p>
+  </div>
+
+  <section class="retos" aria-labelledby="t-retos">
+    <h2 id="t-retos">Cuatro retos <span class="marcador" id="v-marcador"></span></h2>
+    <p>Cambia los décimos y simula. Cada reto se marca solo con un ✔ cuando lo consigues.</p>
+    <ol class="lista-retos" id="retos"></ol>
+    <p class="leccion" id="leccion" hidden>¡Cuatro de cuatro! La lección: la media de la lotería la sube un premio enorme que casi nunca sale. Lo que te pasa de verdad lo cuenta mejor la mediana, y comprar más décimos no hace que cada uno devuelva más.</p>
+  </section>
+
+  <section class="no-dice" aria-labelledby="t-no-dice">
+    <h2 id="t-no-dice">Lo que el simulador no dice</h2>
+    <ul>
+      <li><b>No hay números con más suerte.</b> Todos tienen la misma probabilidad: 1 entre 100.000 para el Gordo.</li>
+      <li><b>Las cifras son antes de impuestos.</b> Hacienda se queda el 20 % de lo que pasa de 40.000 € por décimo. Con impuestos, el valor esperado baja a unos 13 €.</li>
+      <li><b>No es una inversión.</b> Si juegas, que sea como ocio: decide antes cuánto gastas. Si deja de ser divertido, pide ayuda en <a href="https://www.juegoseguro.es/">juegoseguro.es</a>.</li>
+    </ul>
+  </section>
+
+  <details class="cuentas">
+    <summary>Ver las cuentas</summary>
+    <p>Cada sorteo saca al azar, entre los números 00000 y 99999, el Gordo (400.000 € por décimo), el segundo (125.000 €), el tercero (50.000 €), dos cuartos (20.000 €), ocho quintos (6.000 €) y 1.794 números de la pedrea (100 €). Además cobran las aproximaciones al 1.º, 2.º y 3.º (2.000 €, 1.250 € y 960 €), las centenas de los cuatro primeros premios y las dos últimas cifras del 1.º, 2.º y 3.º (100 €), y el reintegro (20 €) si acabas en la misma cifra que el Gordo. Un número puede cobrar por varias vías y se suman.</p>
+    <p>Con «números distintos», en cada sorteo tus décimos son números al azar. Con «todos del mismo número», es un solo número repetido: por ejemplo, diez décimos son un billete entero.</p>
+    <p>Valor esperado de un décimo: 1.400.000 € en premios por cada serie de 100.000 décimos, o sea 14 € por décimo. Pagas 20 €: pierdes 6 € de media.</p>
+  </details>
+
+  <footer class="pie">
+    <span>Lo explicamos en el vídeo «ESPECIAL Lotería de Navidad: ¿merece la pena?» del canal <a href="https://www.youtube.com/@soynumerito">Soy Numerito en YouTube</a>.</span>
+    <span>Premios del sorteo de Navidad de 2026 (Loterías y Apuestas del Estado). Impuestos: Ley del IRPF. Esto es educativo, no asesoramiento. +18: prohibida la venta a menores.</span>
+    <span>Esta página no usa cookies ni guarda nada: todo se calcula en tu navegador.</span>
+    <span>© 2026 Soy Numerito. Todos los derechos reservados: no se permite copiar ni reutilizar este simulador, sus textos ni sus diseños sin permiso por escrito.</span>
+  </footer>
+</div>
+<script>
+// ---- CÁLCULOS (sin nada de la página: las pruebas los cargan con node) ----
+const Loteria = (() => {
+  const N = 100000, DECIMO = 20, BOLAS = 1807, VE = 14;
+  /** Números al azar repetibles (xorshift32). */
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  /** Las 1.807 bolas premiadas de un sorteo: 1.º, 2.º, 3.º, dos 4.º, ocho 5.º y 1.794 de la pedrea, sin repetir. */
+  function bolas(r) { const vistos = new Set(), out = []; while (out.length < BOLAS) { const n = Math.floor(r() * N); if (!vistos.has(n)) { vistos.add(n); out.push(n); } } return out; }
+  /** Lo que cobra un décimo del número `x` (mismas reglas que calculos.py del episodio). */
+  function cobra(x, b, ped) {
+    const p1 = b[0], p2 = b[1], p3 = b[2]; let e = 0;
+    if (x === p1) e += 400000; if (x === p2) e += 125000; if (x === p3) e += 50000;
+    if (x === b[3] || x === b[4]) e += 20000;
+    for (let i = 5; i < 13; i++) if (x === b[i]) e += 6000;
+    if (ped.has(x)) e += 100;
+    if (x === (p1 + 1) % N || x === (p1 + N - 1) % N) e += 2000;
+    if (x === (p2 + 1) % N || x === (p2 + N - 1) % N) e += 1250;
+    if (x === (p3 + 1) % N || x === (p3 + N - 1) % N) e += 960;
+    const c = Math.floor(x / 100);
+    for (let i = 0; i < 5; i++) if (x !== b[i] && c === Math.floor(b[i] / 100)) e += 100;      // centenas del 1.º al 4.º
+    for (let i = 0; i < 3; i++) if (x !== b[i] && x % 100 === b[i] % 100) e += 100;           // dos últimas cifras
+    if (x !== p1 && x % 10 === p1 % 10) e += 20;                                               // reintegro
+    return e;
+  }
+  /** Lo recuperado en un sorteo con `n` décimos: números distintos al azar o `n` veces el mismo número. */
+  function unSorteo(r, n, mismo) {
+    const b = bolas(r), ped = new Set(b.slice(13));
+    if (mismo) return n * cobra(Math.floor(r() * N), b, ped);
+    const nums = new Set(); while (nums.size < n) nums.add(Math.floor(r() * N));
+    let t = 0; for (const x of nums) t += cobra(x, b, ped);
+    return t;
+  }
+  function resumen(res, n) {
+    const o = Float64Array.from(res).sort(), V = o.length, paga = n * DECIMO;
+    let suma = 0, cero = 0, gana = 0, gordos = 0, grandes = 0;
+    for (const v of o) { suma += v; if (v === 0) cero++; if (v > paga) gana++; if (v >= 400000) gordos++; if (v >= 50000) grandes++; }
+    const mediana = V % 2 ? o[(V - 1) / 2] : (o[V / 2 - 1] + o[V / 2]) / 2;
+    return { V, n, paga, media: suma / V, mediana, cero: cero / V, gana: gana / V, gordos, grandes, ordenados: o };
+  }
+  const eur = (x, dec = 0) => x.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + ' €';
+  const pct = (x) => (x * 100).toLocaleString('es-ES', { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + ' %';
+  return { N, DECIMO, VE, rng, bolas, cobra, unSorteo, resumen, eur, pct };
+})();
+if (typeof module !== 'undefined') module.exports = Loteria;
+// ---- FIN CÁLCULOS ----
+if (typeof document !== 'undefined') (() => {
+  const { DECIMO, VE, rng, unSorteo, resumen, eur, pct } = Loteria;
+  const C = { tinta: '#141414', azul: '#3A5BFF', coral: '#FF5A36', amarillo: '#FFD23F', verde: '#22C27A', linea: '#D9CFBB', gris: '#6E6658', barra: '#B9AF9C' };
+  const $ = (id) => document.getElementById(id);
+  const svg = $('svg');
+  const TANDA = 10000;
+  let n = 1, mismo = false, res = [], R = null, ocupado = false, semilla = (Date.now() % 100000) + 7, logro = null;
+  const visto = {};   // configuraciones simuladas: «10m» → resumen
+
+  const RETOS = [
+    { titulo: 'La mediana deja de ser 0 €',
+      meta: 'Con números distintos, busca los MENOS décimos posibles para que la mediana ya no sea 0 € (con 6 o menos).',
+      ayuda: 'Pista: con un décimo, 86 de cada 100 sorteos no cobras nada. Ve subiendo de uno en uno.',
+      vale: () => R && !mismo && n <= 6 && R.mediana > 0,
+      porque: () => `✔ Con ${n} décimos distintos ya cobras algo en más de la mitad de los sorteos: la mediana es ${eur(R.mediana)}. Con un solo décimo, 86 de cada 100 sorteos dan 0 €.` },
+    { titulo: '¿Billete o diez números?',
+      meta: 'Simula 10 décimos del mismo número (un billete entero) y 10 décimos de números distintos.',
+      ayuda: 'Pista: los dos cuestan 200 €. Fíjate en la mediana de cada uno.',
+      vale: () => visto['10m'] && visto['10d'],
+      porque: () => `✔ Billete entero: mediana ${eur(visto['10m'].mediana)}. Diez números: mediana ${eur(visto['10d'].mediana)}. El valor esperado es el mismo, 140 € de 200; cambia cómo se reparte: el billete casi siempre da 0 € y, si toca, toca mucho.` },
+    { titulo: 'Ganar dinero de vez en cuando',
+      meta: 'Encuentra una compra con la que ganes dinero en al menos 15 de cada 100 sorteos.',
+      ayuda: 'Pista: con un décimo solo pasa en unos 5 de cada 100. Prueba con pocos décimos distintos.',
+      vale: () => R && R.gana >= 0.15,
+      porque: () => `✔ Con ${n} ${n === 1 ? 'décimo' : 'décimos'}${mismo ? ' del mismo número' : ' distintos'}, en ${pct(R.gana)} de los sorteos recuperas más de lo que pagas. Pero de media sigues perdiendo: ${eur(R.media / n, 2)} por décimo de 20 €.` },
+    { titulo: 'Acércate a los 14 €',
+      meta: 'Con números distintos, suma sorteos hasta llegar a 50.000 y mira la media por décimo.',
+      ayuda: 'Pista: usa «10.000 sorteos más» varias veces. Con más décimos, antes aparecen los premios grandes.',
+      vale: () => R && !mismo && R.V >= 50000,
+      porque: () => `✔ En ${R.V.toLocaleString('es-ES')} sorteos con ${n} ${n === 1 ? 'décimo' : 'décimos'} han salido ${R.grandes} premios de 50.000 € o más y la media es ${eur(R.media / n, 2)} por décimo. Cuantos más sorteos, más cerca de 14 €: los premios grandes son raros, pero cuentan muchísimo.` },
+  ];
+  const hecho = RETOS.map(() => false), porque = RETOS.map(() => '');
+
+  // ---------- gráfico ----------
+  function cajas() {
+    // barras de 20 € (o más anchas con muchos décimos) desde 0 hasta lo pagado, y una última «más de lo que pagas»
+    // 0 € · tramos hasta lo pagado · justo lo pagado · más de lo pagado
+    const paga = n * DECIMO, paso = DECIMO * Math.max(1, Math.ceil(n / 6));
+    const b = [{ a: 0, z: 0, k: 0 }];
+    for (let v = DECIMO; v < paga; v += paso) b.push({ a: v, z: Math.min(v + paso, paga) - DECIMO, k: 0 });
+    if (paga > 0 && b[b.length - 1].z !== paga) b.push({ a: paga, z: paga, k: 0 });
+    b.push({ a: paga, z: Infinity, k: 0, mas: true });
+    for (const v of R.ordenados) {
+      const c = v > paga ? b[b.length - 1] : b.find((x) => !x.mas && v >= x.a && v <= x.z + DECIMO - 1);
+      (c || b[b.length - 1]).k++;
+    }
+    return b;
+  }
+  function etiqueta(c) {
+    if (c.mas) return `más de ${c.a} €`;
+    if (c.a === c.z) return `${c.a} €`;
+    return `${c.a}–${c.z} €`;
+  }
+  function dibujar() {
+    const ancho = $('grafico').clientWidth, estrecho = ancho < 520;
+    const B = cajas(), m = { izq: estrecho ? 26 : 30, der: 8, arr: 70, aba: estrecho ? 74 : 66 }, ph = estrecho ? 180 : 220;
+    const pw = ancho - m.izq - m.der, w = pw / B.length, base = m.arr + ph, alto = base + m.aba;
+    const max = Math.max(...B.map((c) => c.k), 1);
+    let s = '';
+    B.forEach((c, i) => {
+      const h = (c.k / max) * ph, x = m.izq + i * w;
+      const col = c.mas ? C.verde : c.a === 0 && c.z === 0 ? C.coral : C.barra;
+      s += `<rect x="${x + w * 0.1}" y="${base - h}" width="${w * 0.8}" height="${Math.max(h, c.k ? 2 : 0)}" rx="4" fill="${col}" stroke="${C.tinta}" stroke-width="${c.k ? 2.5 : 0}"/>`;
+      s += `<text x="${x + w / 2}" y="${base - h - 8}" text-anchor="middle" font-size="${estrecho ? 11 : 13}" font-weight="800" fill="${C.tinta}" stroke="#fff" stroke-width="5" paint-order="stroke">${c.k ? pct(c.k / R.V) : ''}</text>`;
+      const t = etiqueta(c), rot = estrecho || B.length > 7;
+      s += rot
+        ? `<text transform="translate(${x + w / 2 + 4} ${base + 14}) rotate(-35)" text-anchor="end" font-size="${estrecho ? 10 : 12}" font-weight="700" fill="${C.gris}">${t}</text>`
+        : `<text x="${x + w / 2}" y="${base + 20}" text-anchor="middle" font-size="12" font-weight="700" fill="${C.gris}">${t}</text>`;
+    });
+    s += `<line x1="${m.izq}" x2="${m.izq + pw}" y1="${base}" y2="${base}" stroke="${C.tinta}" stroke-width="3" stroke-linecap="round"/>`;
+    // marcas de mediana y media sobre la caja que les toca
+    const caja = (v) => { const i = B.findIndex((c) => v >= c.a && v <= c.z); return i < 0 ? B.length - 1 : i; };
+    const marca = (v, col, txt, fila) => {
+      const i = caja(v), x = m.izq + i * w + w / 2, tw = txt.length * (estrecho ? 7 : 8) + 14;
+      const cx = Math.min(Math.max(x, m.izq + tw / 2), m.izq + pw - tw / 2), y = m.arr - 66;  // por encima de las cifras de las barras
+      return `<line x1="${x}" x2="${x}" y1="${y + fila * 14 + 20}" y2="${base}" stroke="${col}" stroke-width="3" stroke-dasharray="6 4"/>
+        <rect x="${cx - tw / 2}" y="${y + fila * 14 - 2}" width="${tw}" height="22" rx="7" fill="${col}" stroke="${C.tinta}" stroke-width="2"/>
+        <text x="${cx}" y="${y + fila * 14 + 14}" text-anchor="middle" font-size="${estrecho ? 11 : 13}" font-weight="800" fill="#fff">${txt}</text>`;
+    };
+    const iMed = caja(R.mediana), iMedia = caja(R.media), juntas = iMed === iMedia;
+    s += marca(R.mediana, C.verde, `mediana ${eur(R.mediana)}`, 0);
+    s += marca(R.media, C.azul, `media ${eur(R.media)}`, juntas ? 1.9 : 0);
+    // cifras encima de todo (la línea de la mediana no las tapa)
+    const cifras = s.match(/<text[^>]*paint-order="stroke"[^>]*>[^<]*<\/text>/g) || [];
+    cifras.forEach((c) => (s = s.replace(c, '')));
+    s += cifras.join('');
+    svg.setAttribute('viewBox', `0 0 ${ancho} ${alto}`);
+    svg.setAttribute('height', alto);
+    svg.innerHTML = s;
+  }
+
+  // ---------- textos ----------
+  function pintarControles() {
+    $('v-n').textContent = n;
+    $('v-paga').textContent = `pagas ${eur(n * DECIMO)}`;
+    $('menos').disabled = n <= 1; $('mas').disabled = n >= 20;
+    $('t-dist').setAttribute('aria-pressed', String(!mismo));
+    $('t-mismo').setAttribute('aria-pressed', String(mismo));
+    $('otros').hidden = !R;
+  }
+  function pintar() {
+    pintarControles();
+    $('resultado').hidden = !R; $('vacio').hidden = !!R;
+    if (R) {
+      $('v-media').textContent = eur(R.media, R.media < 100 ? 2 : 0);
+      $('v-media-txt').textContent = `${eur(R.media / n, 2)} por décimo`;
+      $('v-mediana').textContent = eur(R.mediana);
+      $('v-cero').textContent = pct(R.cero);
+      $('v-cero-txt').textContent = `de ${R.V.toLocaleString('es-ES')} sorteos`;
+      $('v-gana').textContent = pct(R.gana);
+      dibujar();
+    }
+    pintarRetos();
+  }
+  function pintarRetos() {
+    $('retos').innerHTML = RETOS.map((r, k) => `
+      <li class="reto${hecho[k] ? ' hecho' : ''}" id="reto-${k + 1}">
+        <span class="casilla" aria-hidden="true">${hecho[k] ? '✔' : ''}</span>
+        <b>${k + 1}. ${r.titulo}<span class="saltar">${hecho[k] ? ' (conseguido)' : ' (pendiente)'}</span></b>
+        <p class="ayuda">${r.meta} ${hecho[k] ? '' : r.ayuda}</p>
+        <p class="porque">${porque[k]}</p>
+      </li>`).join('');
+    $('v-marcador').textContent = `· ${hecho.filter(Boolean).length} de 4 ✔`;
+    $('leccion').hidden = !hecho.every(Boolean);
+    $('v-comentario').textContent = comentario();
+  }
+  function revisarRetos() {
+    let nuevo = -1;
+    RETOS.forEach((r, k) => { if (!hecho[k] && r.vale()) { hecho[k] = true; porque[k] = r.porque(); nuevo = k; } });
+    if (nuevo >= 0) logro = nuevo;
+  }
+  function comentario() {
+    if (!R) return 'Empieza con un décimo y pulsa «Simular». Antes de mirar: ¿en cuántos de cada 100 sorteos crees que no cobras nada?';
+    if (logro !== null) {
+      if (hecho.every(Boolean)) return '¡Cuatro de cuatro! La media la sube un premio enorme que casi nunca sale; la mediana cuenta mejor lo que te pasa a ti.';
+      return porque[logro].replace(/^✔ /, `¡Reto ${logro + 1} conseguido! `);
+    }
+    if (R.mediana === 0) return `En ${pct(R.cero)} de los sorteos no cobras nada, así que la mediana es 0 €. La media, ${eur(R.media / n, 2)} por décimo, la suben los pocos sorteos con premio.`;
+    return `Pagas ${eur(R.paga)} y recuperas de media ${eur(R.media, 2)}. En la mitad de los sorteos recuperas ${eur(R.mediana)} o menos.`;
+  }
+
+  // ---------- simulación por trozos, para que la página no se congele ----------
+  function simular(sumar) {
+    if (ocupado) return;
+    ocupado = true; $('simular').disabled = $('otros').disabled = true;
+    if (!sumar) res = [];
+    const r = rng(semilla++), objetivo = res.length + TANDA;
+    const paso = () => {
+      const fin = Math.min(objetivo, res.length + 1000);
+      while (res.length < fin) res.push(unSorteo(r, n, mismo));
+      $('estado').textContent = `Simulando… ${res.length.toLocaleString('es-ES')} sorteos`;
+      if (res.length < objetivo) return setTimeout(paso, 0);
+      R = resumen(res, n); visto[`${n}${mismo ? 'm' : 'd'}`] = R;
+      ocupado = false; $('simular').disabled = $('otros').disabled = false;
+      $('estado').textContent = `${R.V.toLocaleString('es-ES')} sorteos con ${n} ${n === 1 ? 'décimo' : 'décimos'}${mismo && n > 1 ? ' del mismo número' : ''}.`;
+      logro = null; revisarRetos(); pintar();
+    };
+    paso();
+  }
+  function cambiar(nn, mm) {
+    if (ocupado) return;
+    n = Math.min(20, Math.max(1, nn)); mismo = mm;
+    R = null; res = []; logro = null; $('estado').textContent = '';
+    pintar();
+  }
+  $('menos').onclick = () => cambiar(n - 1, mismo);
+  $('mas').onclick = () => cambiar(n + 1, mismo);
+  $('t-dist').onclick = () => cambiar(n, false);
+  $('t-mismo').onclick = () => cambiar(n, true);
+  $('simular').onclick = () => simular(false);
+  $('otros').onclick = () => simular(true);
+  new ResizeObserver(() => { if (R) dibujar(); }).observe($('grafico'));
+  pintar();
+})();
+</script>
+</body>
+</html>
