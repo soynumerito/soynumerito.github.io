@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Cuántas formas caben en una caja? · Soy Numerito</title>
+<meta name="description" content="Simulador gratis del diagrama de caja y bigotes: arrastra los cuartiles, la mediana o los pacientes de dos urgencias inventadas y mira cómo se recalculan la caja, los bigotes y los valores atípicos. Con el botón «otra forma» y tres retos.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  .ventana { background: var(--blanco); border: var(--borde); border-radius: 20px; box-shadow: var(--sombra); overflow: hidden; }
+  .ventana-barra { background: var(--tinta); color: var(--papel); display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 15px; }
+  .ventana-barra i { width: 12px; height: 12px; border-radius: 50%; display: block; flex: none; }
+  .ventana-barra span { margin-left: 8px; }
+  .ventana-cuerpo { padding: 18px 16px 16px; display: grid; gap: 16px; min-width: 0; }
+
+  /* Los cinco números */
+  .cinco { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .num5 { border: 3px solid var(--tinta); border-radius: 14px; background: var(--blanco); padding: 6px 8px 8px; display: grid; gap: 0; min-width: 0; text-align: center; }
+  .num5 span { font-size: 13px; font-weight: 700; line-height: 1.2; }
+  .num5 b { font-size: clamp(22px, 5vw, 32px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .num5.q { background: var(--amarillo); }
+  .extra { display: flex; flex-wrap: wrap; gap: 8px; font-size: 15px; }
+  .extra span { border: 2px solid var(--tinta); border-radius: 999px; padding: 2px 12px; background: var(--papel); font-variant-numeric: tabular-nums; }
+  .extra span.atip { background: #FFE1D9; }
+  .extra b { font-weight: 800; }
+
+  .grafico { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .grafico svg { display: block; width: 100%; overflow: visible; }
+  .grafico text { font-family: var(--letra); }
+  .punto, .asa { cursor: grab; }
+  .punto:focus, .asa:focus { outline: none; }
+  .punto:focus-visible .bola, .asa:focus-visible .agarre { stroke: var(--azul); stroke-width: 5; }
+  .punto { transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
+  .arrastrando, .arrastrando .punto, .arrastrando .asa { cursor: grabbing; }
+  .arrastrando .punto, .sin-anim .punto { transition: none; }
+  .pista { color: var(--gris); font-size: 14px; margin: 0; }
+
+  .fila-ord { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .fila-ord > b { font-size: 14px; margin-right: 4px; }
+  .fila-ord span { min-width: 2.4em; text-align: center; border: 2px solid var(--tinta); border-radius: 10px; padding: 2px 6px; background: var(--blanco); font-weight: 700; }
+  .fila-ord span.clave { background: var(--amarillo); font-weight: 800; }
+  .fila-ord span.atip { background: var(--coral); color: var(--blanco); }
+
+  .controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .formas { margin: 0; font-size: 15px; background: #FFF3C4; border: 3px solid var(--tinta); border-radius: 12px; padding: 8px 12px; }
+  .formas b { font-variant-numeric: tabular-nums; }
+
+  .comentario { display: flex; gap: 14px; align-items: flex-end; margin: 26px 0 0; }
+  .comentario svg { width: 64px; flex: none; }
+  .burbuja { position: relative; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 12px 16px;
+    box-shadow: 4px 4px 0 var(--tinta); font-size: 17px; min-width: 0; margin: 0; }
+  .burbuja::before { content: ''; position: absolute; left: -14px; bottom: 16px; border: 7px solid transparent; border-right: 10px solid var(--tinta); }
+
+  /* Retos */
+  .retos { margin-top: 30px; display: grid; gap: 14px; }
+  .retos > h2 { margin: 0; font-size: 26px; }
+  .retos > p { margin: 0; }
+  .lista-retos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .reto { background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; align-content: start; min-width: 0; }
+  .reto > * { min-width: 0; }
+  .reto.hecho { background: #E3F7EC; }
+  .casilla { grid-row: span 3; width: 40px; height: 40px; border: 4px solid var(--tinta); border-radius: 10px; background: var(--blanco);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; line-height: 1; color: var(--tinta); }
+  .reto.hecho .casilla { background: var(--verde); }
+  .reto b { font-size: 18px; line-height: 1.25; }
+  .reto .ayuda { font-size: 15px; color: var(--gris); margin: 0; }
+  .reto .porque { font-size: 15px; margin: 2px 0 0; font-weight: 700; }
+  .reto .porque:empty { display: none; }
+  .marcador { font-weight: 800; }
+  .leccion { background: var(--verde); border: var(--borde); border-radius: 18px; box-shadow: var(--sombra); padding: 14px 18px; margin: 0; font-size: 18px; font-weight: 700; }
+  .leccion[hidden] { display: none; }
+
+  .no-dice { margin-top: 30px; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 18px; display: grid; gap: 8px; }
+  .no-dice h2 { margin: 0; }
+  .no-dice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+  .cuentas { margin-top: 26px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--blanco); padding: 10px 16px; }
+  .cuentas summary { font-weight: 800; font-size: 18px; cursor: pointer; }
+  .cuentas p { margin: 10px 0 0; }
+  @media (max-width: 520px) {
+    .ventana-cuerpo { padding: 14px 10px 14px; }
+    .ventana-barra { font-size: 13px; }
+    .cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .num5 span { font-size: 12px; }
+    .extra { font-size: 14px; }
+    .fila-ord { font-size: 14px; gap: 4px; }
+    .fila-ord span { padding: 2px 4px; }
+    .controles .boton { font-size: 14px; padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header class="cabecera">
+    <a class="logo" href="./" title="Ir a la portada">
+      <svg viewBox="0 0 220 300" aria-hidden="true"><path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="14" stroke-linejoin="round"/></svg>
+      soy numerito
+    </a>
+    <nav class="volver-grupo" aria-label="Volver"><a class="volver" href="./">Inicio</a><a class="volver" href="./#simuladores">← Todos los simuladores</a></nav>
+  </header>
+
+  <h1>¿Cuántas formas caben en una caja?</h1>
+  <p class="entradilla">Once pacientes de urgencias y los minutos que esperaron, dibujados con un diagrama de caja. Arrastra los bordes de la caja, la raya de la mediana o a cualquier paciente, y mira cómo se recalculan los cinco números, los bigotes y los puntos sueltos. Con «otra forma» ves datos distintos que caben en la misma caja. Arranca con el Hospital Azul del vídeo.</p>
+
+  <div class="ventana">
+    <div class="ventana-barra" aria-hidden="true"><i style="background:var(--coral)"></i><i style="background:var(--amarillo)"></i><i style="background:var(--verde)"></i><span>Simulador · ¿Cuántas formas caben en una caja?</span></div>
+    <div class="ventana-cuerpo">
+      <div class="cinco" aria-live="polite">
+        <div class="num5"><span>Mínimo</span><b id="v-min"></b></div>
+        <div class="num5 q"><span>Primer cuartil</span><b id="v-q1"></b></div>
+        <div class="num5 q"><span>Mediana</span><b id="v-med"></b></div>
+        <div class="num5 q"><span>Tercer cuartil</span><b id="v-q3"></b></div>
+        <div class="num5"><span>Máximo</span><b id="v-max"></b></div>
+      </div>
+      <div class="extra" aria-live="polite">
+        <span>Ancho de la caja: <b id="v-ric"></b></span>
+        <span>Vallas: <b id="v-vallas"></b></span>
+        <span id="v-atip-caja">Atípicos: <b id="v-atip"></b></span>
+      </div>
+
+      <div class="grafico" id="grafico">
+        <svg id="svg" role="group" aria-label="Diagrama de caja de los minutos de espera de once pacientes, sobre una recta de 0 a 150 minutos. Los bordes de la caja, la mediana y cada paciente se mueven con el ratón, el dedo o las flechas del teclado."></svg>
+      </div>
+      <p class="pista">Cada punto es un paciente, y cuanto más a la derecha está, más minutos esperó. Arrastra a izquierda o derecha los bordes de la caja (los cuartiles), la bolita de la raya (la mediana) o un paciente. También puedes tocarlos y usar las flechas del teclado.</p>
+
+      <div class="fila-ord" id="fila" aria-label="Los once pacientes ordenados de menor a mayor espera"></div>
+
+      <div class="controles">
+        <button class="boton coral" id="b-forma" type="button">Otra forma, misma caja</button>
+        <button class="boton" id="b-vallas" type="button" aria-pressed="false">Ver las vallas</button>
+        <button class="boton" id="b-azul" type="button">Hospital Azul</button>
+        <button class="boton" id="b-coral" type="button">Hospital Coral</button>
+      </div>
+      <p class="formas" id="formas" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="comentario">
+    <svg viewBox="0 0 220 300" aria-hidden="true">
+      <path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>
+      <ellipse cx="102" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="106" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="140" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="144" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="94" cy="166" rx="9" ry="6" fill="#FF8A8A"/><ellipse cx="150" cy="166" rx="9" ry="6" fill="#FF8A8A"/>
+      <path d="M110 164 Q122 180 134 164" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <p class="burbuja" id="v-comentario" aria-live="polite"></p>
+  </div>
+
+  <section class="retos" aria-labelledby="t-retos">
+    <h2 id="t-retos">Tres retos <span class="marcador" id="v-marcador"></span></h2>
+    <p>Mueve la caja o los pacientes de arriba. Cada reto se marca solo con un ✔ cuando lo consigues.</p>
+    <ol class="lista-retos" id="retos"></ol>
+    <p class="leccion" id="leccion" hidden>¡Tres de tres! La lección: la caja sale de cinco números y un punto solo queda suelto si pasa la valla. Pero en la misma caja caben datos muy distintos: si puedes, mira también los puntos.</p>
+  </section>
+
+  <section class="no-dice" aria-labelledby="t-no-dice">
+    <h2 id="t-no-dice">Lo que la caja no te dice</h2>
+    <ul>
+      <li><b>Cuántos datos hay.</b> La misma caja puede salir de once pacientes o de once mil.</li>
+      <li><b>Si los datos forman grupos.</b> Dos montones con un hueco en medio pueden dar la misma caja que unos datos bien repartidos.</li>
+      <li><b>La media.</b> La raya de dentro es la mediana. Algunos programas añaden la media con una cruz, pero la raya no lo es.</li>
+      <li><b>Si un punto suelto es un error.</b> Un valor atípico es una señal para mirar: puede ser una hora mal apuntada o una espera real.</li>
+    </ul>
+  </section>
+
+  <details class="cuentas">
+    <summary>Ver las cuentas</summary>
+    <p>Como en el vídeo, con los once pacientes ordenados de menor a mayor: la <b>mediana</b> es el del medio, el 6.º. El <b>primer cuartil</b> es la mediana de la mitad de abajo (los cinco primeros, sin contar el del medio): el 3.º. El <b>tercer cuartil</b>, la de la mitad de arriba: el 9.º. El mínimo y el máximo son el 1.º y el 11.º.</p>
+    <p>El <b>ancho de la caja</b> (rango intercuartílico) es el tercer cuartil menos el primero. Las <b>vallas</b> están a 1,5 veces ese ancho por fuera de cada borde: primer cuartil − 1,5 × ancho y tercer cuartil + 1,5 × ancho. En el Azul: 35 − 15 = 20 y 45 + 15 = 60.</p>
+    <p>Cada <b>bigote</b> llega hasta el último paciente que queda dentro de su valla. El que pasa la valla se dibuja suelto: es un <b>valor atípico</b>. Un paciente justo en la valla todavía está dentro.</p>
+    <p>Por qué caben tantas formas: los cinco números fijan cinco pacientes (el 1.º, el 3.º, el 6.º, el 9.º y el 11.º). Los otros seis se pueden mover sin cambiar la caja, siempre que no se salten a esos cinco. Contando solo minutos enteros, salen las formas posibles que ves debajo del simulador.</p>
+    <p>Hay otras formas de calcular los cuartiles y, con pocos datos, pueden dar valores algo distintos; con los datos del Azul y el Coral coinciden. Algunos libros dibujan los bigotes hasta el mínimo y el máximo; aquí seguimos la regla de 1,5 veces el ancho de la caja, la que usan la mayoría de programas.</p>
+  </details>
+
+  <footer class="pie">
+    <span>Lo explicamos en el vídeo «Diagrama de caja» del canal <a href="https://www.youtube.com/@soynumerito">Soy Numerito en YouTube</a>.</span>
+    <span>Los hospitales, los pacientes y los minutos de espera son inventados para el ejemplo. No compara hospitales reales.</span>
+    <span>Esta página no usa cookies ni guarda nada: todo se calcula en tu navegador.</span>
+    <span>© 2026 Soy Numerito. Todos los derechos reservados: no se permite copiar ni reutilizar este simulador, sus textos ni sus diseños sin permiso por escrito.</span>
+  </footer>
+</div>
+<script>
+// ---- CÁLCULOS (sin nada de la página: las pruebas los cargan con node) ----
+const Caja = (() => {
+  const MAX = 150;                                                   // recta de minutos de 0 a 150, como en el vídeo
+  const AZUL = [25, 30, 35, 35, 40, 40, 40, 45, 45, 50, 120];
+  const CORAL = [10, 15, 20, 20, 35, 40, 50, 70, 70, 90, 110];
+  const GRIS = [10, 15, 20, 20, 22, 40, 68, 70, 70, 72, 110];         // el tercer hospital del vídeo: misma caja que el Coral
+  const FIJOS = [0, 2, 5, 8, 10];                                    // con 11 datos, puestos (desde 0) del mínimo, Q1, mediana, Q3 y máximo
+  const LIBRES = [1, 3, 4, 6, 7, 9];
+  const ordenar = (d) => d.slice().sort((a, b) => a - b);
+  function mediana(s) {                                              // s ya ordenado
+    const n = s.length, h = Math.floor(n / 2);
+    return n % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+  }
+  /** Cinco números con el método del vídeo: mediana de cada mitad (con n impar, sin contar la mediana). */
+  function cinco(datos) {
+    const s = ordenar(datos), n = s.length, h = Math.floor(n / 2);
+    const abajo = s.slice(0, h), arriba = s.slice(n % 2 ? h + 1 : h);
+    return { s, min: s[0], q1: mediana(abajo), med: mediana(s), q3: mediana(arriba), max: s[n - 1] };
+  }
+  /** Caja completa: cinco números, ancho (RIC), vallas de 1,5 × RIC, hasta dónde llegan los bigotes y los atípicos. */
+  function caja(datos) {
+    const c = cinco(datos), ric = c.q3 - c.q1;
+    const vInf = c.q1 - 1.5 * ric, vSup = c.q3 + 1.5 * ric;
+    const dentro = c.s.filter((x) => x >= vInf && x <= vSup);
+    return { ...c, ric, vInf, vSup, bigInf: dentro[0], bigSup: dentro[dentro.length - 1],
+      atipicos: c.s.filter((x) => x < vInf || x > vSup) };
+  }
+  const comb2 = (k) => k * (k + 1) / 2;                              // parejas ordenadas a ≤ b entre k valores
+  /** Con 11 pacientes y minutos enteros, cuántos repartos distintos dan exactamente estos cinco números. */
+  function formasPosibles(c) {
+    return (c.q1 - c.min + 1) * comb2(c.med - c.q1 + 1) * comb2(c.q3 - c.med + 1) * (c.max - c.q3 + 1);
+  }
+  /** ¿Dos grupos? Caja de 20 min o más y un hueco a cada lado de la mediana de al menos un cuarto del ancho de la caja. */
+  function dosGrupos(datos) {
+    const k = caja(datos), s = k.s;
+    return k.ric >= 20 && k.med - s[4] >= k.ric / 4 && s[6] - k.med >= k.ric / 4;
+  }
+  /** Lleva los puntos de los puestos lo..hi del tramo [s[lo], s[hi]] al tramo [a, b], sin cambiar su orden. */
+  function estirar(s, nuevo, lo, hi, a, b) {
+    const A = s[lo], B = s[hi];
+    for (let j = lo; j <= hi; j++) {
+      const t = B > A ? (s[j] - A) / (B - A) : (j - lo) / (hi - lo);
+      nuevo[j] = Math.round(a + t * (b - a));
+    }
+    nuevo[lo] = a; nuevo[hi] = b;
+  }
+  /** Mueve un cuartil o la mediana (q = 'q1' | 'med' | 'q3') a `t`; los demás puntos de sus tramos se estiran con él.
+   *  Un cuartil que pasa del mínimo o del máximo los empuja. Devuelve los once valores ordenados. */
+  function moverCuartil(datos, q, t) {
+    const s = ordenar(datos), n = s.slice();
+    t = Math.round(t);
+    if (q === 'q1') {
+      t = Math.min(Math.max(t, 0), s[5]);
+      estirar(s, n, 0, 2, Math.min(s[0], t), t); estirar(s, n, 2, 5, t, s[5]);
+    } else if (q === 'med') {
+      t = Math.min(Math.max(t, s[2]), s[8]);
+      estirar(s, n, 2, 5, s[2], t); estirar(s, n, 5, 8, t, s[8]);
+    } else {
+      t = Math.min(Math.max(t, s[5]), MAX);
+      estirar(s, n, 5, 8, s[5], t); estirar(s, n, 8, 10, t, Math.max(s[10], t));
+    }
+    return n;
+  }
+  // «Otra forma»: los cinco puestos fijos no se tocan; los seis libres se recolocan con un patrón.
+  // Cada patrón da, para cada puesto libre, en qué parte de su tramo cae (de 0 = borde de abajo a 1 = borde de arriba).
+  const PATRONES = [
+    { nombre: 'repartidos por toda la caja', p: () => null },
+    { nombre: 'dos montones, uno pegado a cada borde de la caja', p: () => [[.7, 1], [0, .15], [0, .15], [.85, 1], [.85, 1], [0, .3]] },
+    { nombre: 'casi todos pegados a la mediana', p: () => [[.8, 1], [.8, 1], [.85, 1], [0, .15], [0, .2], [0, .2]] },
+    { nombre: 'amontonados en las esperas cortas', p: () => [[.5, 1], [0, .3], [.1, .5], [0, .3], [.1, .4], [0, .2]] },
+    { nombre: 'amontonados en las esperas largas', p: () => [[.8, 1], [.6, 1], [.7, 1], [.5, .9], [.7, 1], [.6, 1]] },
+  ];
+  function otraForma(datos, patron, azar = Math.random) {
+    const s = ordenar(datos), n = s.slice();
+    const tramo = { 1: [0, 2], 3: [2, 5], 4: [2, 5], 6: [5, 8], 7: [5, 8], 9: [8, 10] };
+    const reglas = PATRONES[patron % PATRONES.length].p();
+    LIBRES.forEach((j, k) => {
+      const [lo, hi] = tramo[j], a = s[lo], b = s[hi];
+      const [u0, u1] = reglas ? reglas[k] : [0, 1];
+      n[j] = Math.round(a + (u0 + azar() * (u1 - u0)) * (b - a));
+    });
+    // dentro de cada tramo, ordenados (los dos libres de un mismo tramo pueden salir al revés)
+    if (n[3] > n[4]) [n[3], n[4]] = [n[4], n[3]];
+    if (n[6] > n[7]) [n[6], n[7]] = [n[7], n[6]];
+    return n;
+  }
+  const clave = (datos) => ordenar(datos).join(',');
+  const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString('es-ES', { maximumFractionDigits: 1 }).replace('-', '−');
+  const miles = (x) => x.toLocaleString('es-ES', { useGrouping: 'always' });
+  return { MAX, AZUL, CORAL, GRIS, FIJOS, LIBRES, PATRONES, ordenar, mediana, cinco, caja, formasPosibles, dosGrupos, moverCuartil, otraForma, clave, fmt, miles };
+})();
+// ---- FIN CÁLCULOS ----
+(() => {
+  const { MAX, AZUL, CORAL, PATRONES, ordenar, caja, formasPosibles, dosGrupos, moverCuartil, otraForma, clave, fmt, miles } = Caja;
+  const C = { tinta: '#141414', azul: '#3A5BFF', coral: '#FF5A36', amarillo: '#FFD23F', verde: '#22C27A', linea: '#D9CFBB', gris: '#6E6658', papel: '#F5EEDF' };
+  const $ = (id) => document.getElementById(id);
+  const svg = $('svg');
+  const NS = 'http://www.w3.org/2000/svg';
+  // v[i] = minutos del paciente i (cada paciente conserva su punto al arrastrar)
+  let v = AZUL.slice(), vallas = false, movido = false, logro = null, aviso = '', patron = 0;
+  let vistas = new Set([clave(v)]), cajaVistas = '';
+
+  const RETOS = [
+    { titulo: 'Ensancha la caja sin mover la mediana',
+      meta: 'Deja la mediana en 40 minutos y haz que la caja mida 40 minutos de ancho o más.',
+      ayuda: 'Pista: arrastra los bordes de la caja hacia fuera, como en el vídeo.',
+      mano: true,
+      vale: (k) => k.med === 40 && k.ric >= 40,
+      porque: (k) => `✔ Misma mediana, 40, y una caja de ${fmt(k.ric)} minutos. Así se diferencian el Azul y el Coral: no en la raya, sino en el ancho.` },
+    { titulo: 'Misma caja, dos grupos',
+      meta: 'Con una caja ancha (20 minutos o más), deja la mediana sola en medio y a los demás pacientes de la caja en dos montones, uno pegado a cada borde.',
+      ayuda: 'Pista: pulsa «Hospital Coral» y luego «Otra forma» hasta ver dos montones, o arrastra a los pacientes de dentro de la caja hacia sus bordes.',
+      mano: false,
+      vale: (k) => dosGrupos(v),
+      porque: () => '✔ Hay dos grupos y en medio casi no hay nadie, pero la caja no lo ve: con otros datos sale igual. Por eso conviene mirar también los puntos.' },
+    { titulo: 'Justo en la valla',
+      meta: 'Lleva al paciente más lejano justo hasta la valla: que el bigote llegue hasta él y deje de ser atípico.',
+      ayuda: 'Pista: pulsa «Hospital Azul», enciende «Ver las vallas» y acerca al paciente de 120 minutos hasta la de 60. Ni uno más.',
+      mano: true,
+      vale: (k) => k.ric > 0 && k.atipicos.length === 0 && (k.max === k.vSup || k.min === k.vInf),
+      porque: (k) => `✔ Con ${fmt(k.max === k.vSup ? k.max : k.min)} minutos está justo en la valla, así que todavía cuenta como dentro: el bigote llega hasta él. Un minuto más y se quedaría suelto.` },
+  ];
+  const hecho = RETOS.map(() => false), porque = RETOS.map(() => '');
+
+  // ---------- el gráfico ----------
+  let geo = null, el = null;
+  const NIV = 6;                                                     // alturas para apilar puntos sin agrandar el gráfico
+  function medir() {
+    const ancho = $('grafico').clientWidth, estrecho = ancho < 520;
+    const m = { izq: estrecho ? 12 : 22, der: estrecho ? 12 : 22 };
+    const r = estrecho ? 8 : 10, paso = 2 * r + 3;
+    const cajaArr = 46, cajaAlt = estrecho ? 44 : 54;
+    const cajaAba = cajaArr + cajaAlt;
+    const eje = cajaAba + 30 + NIV * paso;
+    geo = { ancho, estrecho, m, pw: ancho - m.izq - m.der, r, paso, cajaArr, cajaAlt, cajaAba, eje, alto: eje + (estrecho ? 46 : 50) };
+  }
+  const xm = (min) => geo.m.izq + (Math.min(Math.max(min, 0), MAX) / MAX) * geo.pw;
+  const mx = (px) => ((px - geo.m.izq) / geo.pw) * MAX;
+  const nuevo = (tag, at = {}, padre = null) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    if (padre) padre.appendChild(n);
+    return n;
+  };
+  const pon = (n, at) => { for (const k in at) n.setAttribute(k, at[k]); };
+
+  function base() {
+    const { ancho, alto, m, pw, estrecho, eje, cajaArr, cajaAba, r } = geo;
+    svg.innerHTML = '';
+    svg.setAttribute('viewBox', `0 0 ${ancho} ${alto}`);
+    svg.setAttribute('height', alto);
+    // recta de minutos
+    const g = nuevo('g', {}, svg);
+    for (let t = 0; t <= MAX; t += 10) {
+      const x = xm(t), con = estrecho ? t % 30 === 0 : true;
+      nuevo('line', { x1: x, x2: x, y1: cajaArr - 8, y2: eje, stroke: C.linea, 'stroke-width': t % 30 === 0 ? 1.5 : 1, 'stroke-dasharray': t % 30 === 0 ? '' : '3 5' }, g);
+      nuevo('line', { x1: x, x2: x, y1: eje, y2: eje + 7, stroke: C.tinta, 'stroke-width': 2.5 }, g);
+      if (con) {
+        const tx = nuevo('text', { x, y: eje + 23, 'text-anchor': 'middle', 'font-size': estrecho ? 12 : 13, 'font-weight': 700, fill: C.gris }, g);
+        tx.textContent = t;
+      }
+    }
+    nuevo('line', { x1: m.izq, x2: m.izq + pw, y1: eje, y2: eje, stroke: C.tinta, 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    const cap = nuevo('text', { x: m.izq + pw, y: eje + (estrecho ? 41 : 44), 'text-anchor': 'end', 'font-size': estrecho ? 12 : 13, 'font-weight': 800, fill: C.tinta }, g);
+    cap.textContent = 'minutos de espera →';
+    // vallas
+    el = {};
+    el.vallas = nuevo('g', {}, svg);
+    el.vInf = nuevo('line', { stroke: C.coral, 'stroke-width': 3, 'stroke-dasharray': '7 5', y1: cajaArr - 30, y2: eje }, el.vallas);
+    el.vSup = nuevo('line', { stroke: C.coral, 'stroke-width': 3, 'stroke-dasharray': '7 5', y1: cajaArr - 30, y2: eje }, el.vallas);
+    el.tInf = nuevo('text', { y: cajaArr - 34, 'text-anchor': 'middle', 'font-size': estrecho ? 12 : 13, 'font-weight': 800, fill: C.coral }, el.vallas);
+    el.tSup = nuevo('text', { y: cajaArr - 34, 'text-anchor': 'middle', 'font-size': estrecho ? 12 : 13, 'font-weight': 800, fill: C.coral }, el.vallas);
+    // bigotes y caja
+    const mid = cajaArr + geo.cajaAlt / 2;
+    el.bigI = nuevo('line', { y1: mid, y2: mid, stroke: C.tinta, 'stroke-width': 4 }, svg);
+    el.bigD = nuevo('line', { y1: mid, y2: mid, stroke: C.tinta, 'stroke-width': 4 }, svg);
+    el.topeI = nuevo('line', { y1: mid - 12, y2: mid + 12, stroke: C.tinta, 'stroke-width': 4, 'stroke-linecap': 'round' }, svg);
+    el.topeD = nuevo('line', { y1: mid - 12, y2: mid + 12, stroke: C.tinta, 'stroke-width': 4, 'stroke-linecap': 'round' }, svg);
+    el.caja = nuevo('rect', { y: cajaArr, height: geo.cajaAlt, rx: 6, fill: C.amarillo, stroke: C.tinta, 'stroke-width': 4 }, svg);
+    el.raya = nuevo('line', { y1: cajaArr, y2: cajaAba, stroke: C.tinta, 'stroke-width': 6 }, svg);
+    // asas (cuartiles y mediana): se arrastran o se mueven con las flechas
+    el.asas = {};
+    [['q1', 'Primer cuartil'], ['med', 'Mediana'], ['q3', 'Tercer cuartil']].forEach(([q, nombre]) => {
+      const a = nuevo('g', { class: 'asa', tabindex: 0, role: 'slider', 'aria-label': nombre, 'aria-valuemin': 0, 'aria-valuemax': MAX, 'data-q': q }, svg);
+      if (q === 'med') {
+        nuevo('line', { x1: 0, x2: 0, y1: -18, y2: 0, stroke: C.tinta, 'stroke-width': 4 }, a);
+        nuevo('circle', { class: 'agarre', cx: 0, cy: -20, r: estrecho ? 9 : 10, fill: C.blanco || '#fff', stroke: C.tinta, 'stroke-width': 3.5 }, a);
+      } else {
+        nuevo('rect', { class: 'agarre', x: -6, y: geo.cajaAlt / 2 - 15, width: 12, height: 30, rx: 5, fill: '#fff', stroke: C.tinta, 'stroke-width': 3 }, a);
+        nuevo('line', { x1: -1.5, x2: -1.5, y1: geo.cajaAlt / 2 - 7, y2: geo.cajaAlt / 2 + 7, stroke: C.tinta, 'stroke-width': 1.5 }, a);
+        nuevo('line', { x1: 1.5, x2: 1.5, y1: geo.cajaAlt / 2 - 7, y2: geo.cajaAlt / 2 + 7, stroke: C.tinta, 'stroke-width': 1.5 }, a);
+      }
+      a.addEventListener('keydown', tecladoAsa);
+      a.addEventListener('focus', () => { foco = { tipo: 'asa', q }; pintar(); });
+      a.addEventListener('blur', () => { foco = null; pintar(); });
+      el.asas[q] = a;
+    });
+    // etiqueta del valor de lo que se está moviendo
+    el.chip = nuevo('g', { visibility: 'hidden' }, svg);
+    el.chipR = nuevo('rect', { height: 26, rx: 8, fill: C.tinta }, el.chip);
+    el.chipT = nuevo('text', { 'text-anchor': 'middle', 'font-size': estrecho ? 13 : 14, 'font-weight': 800, fill: '#fff' }, el.chip);
+    // etiquetas «atípico»
+    el.atip = nuevo('g', {}, svg);
+    // pacientes
+    el.puntos = v.map((_, i) => {
+      const p = nuevo('g', { class: 'punto', tabindex: 0, role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': MAX, 'data-i': i }, svg);
+      nuevo('circle', { class: 'bola', cx: 0, cy: 0, r, stroke: C.tinta, 'stroke-width': 3 }, p);
+      p.addEventListener('keydown', tecladoPunto);
+      p.addEventListener('focus', () => { foco = { tipo: 'punto', i }; pintar(); });
+      p.addEventListener('blur', () => { foco = null; pintar(); });
+      return p;
+    });
+    svg.appendChild(el.chip);
+  }
+
+  /** Alturas de los puntos: los que se pisarían se apilan. */
+  function apilar() {
+    const orden = v.map((x, i) => i).sort((a, b) => v[a] - v[b] || a - b);
+    const sep = 2 * geo.r + 1, niveles = [], nivel = [];
+    orden.forEach((i) => {
+      const x = xm(v[i]);
+      let L = 0;
+      while ((niveles[L] || []).some((x2) => Math.abs(x - x2) < sep)) L++;
+      (niveles[L] = niveles[L] || []).push(x);
+      nivel[i] = L;
+    });
+    const alto = Math.max(...nivel) + 1;
+    const paso = alto > NIV ? (NIV * geo.paso) / alto : geo.paso;
+    return nivel.map((L) => geo.eje - geo.r - 4 - L * paso);
+  }
+
+  let foco = null, arrastre = null;
+  function pintar() {
+    if (!geo) return;
+    const k = caja(v);
+    // números
+    $('v-min').textContent = fmt(k.min); $('v-q1').textContent = fmt(k.q1); $('v-med').textContent = fmt(k.med);
+    $('v-q3').textContent = fmt(k.q3); $('v-max').textContent = fmt(k.max);
+    $('v-ric').textContent = `${fmt(k.q3)} − ${fmt(k.q1)} = ${fmt(k.ric)} min`;
+    $('v-vallas').textContent = `${fmt(k.vInf)} y ${fmt(k.vSup)} min`;
+    $('v-atip').textContent = k.atipicos.length ? k.atipicos.map(fmt).join(', ') + ' min' : 'ninguno';
+    $('v-atip-caja').className = k.atipicos.length ? 'atip' : '';
+    // fila ordenada, con los cinco puestos clave marcados
+    const marcas = { 0: 'mín.', 2: 'Q1', 5: 'mediana', 8: 'Q3', 10: 'máx.' };
+    $('fila').innerHTML = '<b>En fila:</b>' + k.s.map((x, j) => {
+      const at = x < k.vInf || x > k.vSup;
+      return `<span class="${[2, 5, 8].includes(j) ? 'clave' : ''}${at ? ' atip' : ''}" title="${j + 1}.º${marcas[j] ? ' · ' + marcas[j] : ''}">${x}</span>`;
+    }).join('');
+    // caja y bigotes
+    const mid = geo.cajaArr + geo.cajaAlt / 2;
+    pon(el.caja, { x: xm(k.q1), width: Math.max(0.01, xm(k.q3) - xm(k.q1)) });
+    pon(el.raya, { x1: xm(k.med), x2: xm(k.med) });
+    pon(el.bigI, { x1: xm(k.bigInf), x2: xm(k.q1) });
+    pon(el.bigD, { x1: xm(k.q3), x2: xm(k.bigSup) });
+    pon(el.topeI, { x1: xm(k.bigInf), x2: xm(k.bigInf) });
+    pon(el.topeD, { x1: xm(k.bigSup), x2: xm(k.bigSup) });
+    const ys = { q1: geo.cajaArr, med: geo.cajaArr, q3: geo.cajaArr };
+    for (const q in el.asas) {
+      el.asas[q].setAttribute('transform', `translate(${xm(k[q])} ${ys[q]})`);
+      el.asas[q].setAttribute('aria-valuenow', k[q]);
+      el.asas[q].setAttribute('aria-valuetext', `${fmt(k[q])} minutos`);
+    }
+    // vallas
+    el.vallas.setAttribute('visibility', vallas ? 'visible' : 'hidden');
+    [[el.vInf, el.tInf, k.vInf], [el.vSup, el.tSup, k.vSup]].forEach(([l, t, val]) => {
+      const fuera = val < 0 || val > MAX;
+      l.setAttribute('visibility', fuera || !vallas ? 'hidden' : 'visible');
+      t.setAttribute('visibility', fuera || !vallas ? 'hidden' : 'visible');
+      pon(l, { x1: xm(val), x2: xm(val) });
+      const tx = Math.min(Math.max(xm(val), geo.m.izq + 34), geo.m.izq + geo.pw - 34);
+      pon(t, { x: tx });
+      t.textContent = `valla ${fmt(val)}`;
+    });
+    // pacientes
+    const ys2 = apilar();
+    el.atip.innerHTML = '';
+    v.forEach((x, i) => {
+      const p = el.puntos[i], at = x < k.vInf || x > k.vSup;
+      const activo = (arrastre && arrastre.tipo === 'punto' && arrastre.i === i) || (foco && foco.tipo === 'punto' && foco.i === i);
+      p.style.transform = `translate(${xm(x)}px, ${ys2[i]}px)`;
+      p.querySelector('.bola').setAttribute('fill', activo ? C.amarillo : at ? C.coral : C.azul);
+      p.setAttribute('aria-label', `Paciente ${i + 1}`);
+      p.setAttribute('aria-valuenow', x);
+      p.setAttribute('aria-valuetext', `${x} minutos${at ? ', valor atípico' : ''}`);
+      if (at) {
+        const t = nuevo('text', { x: Math.min(Math.max(xm(x), geo.m.izq + 26), geo.m.izq + geo.pw - 26), y: ys2[i] - geo.r - 6, 'text-anchor': 'middle',
+          'font-size': geo.estrecho ? 11 : 12, 'font-weight': 800, fill: C.coral }, el.atip);
+        t.textContent = 'atípico';
+      }
+    });
+    // etiqueta de valor de lo que está activo
+    const act = arrastre || foco;
+    if (act) {
+      const val = act.tipo === 'punto' ? v[act.i] : k[act.q];
+      const y = act.tipo === 'punto' ? ys2[act.i] - geo.r - 34 : (act.q === 'med' ? geo.cajaArr - 64 : geo.cajaArr - 40);
+      const txt = `${fmt(val)} min`, w = txt.length * (geo.estrecho ? 7.6 : 8.4) + 16;
+      const cx = Math.min(Math.max(xm(val), geo.m.izq + w / 2), geo.m.izq + geo.pw - w / 2);
+      pon(el.chipR, { x: cx - w / 2, y, width: w });
+      pon(el.chipT, { x: cx, y: y + 18 });
+      el.chipT.textContent = txt;
+      el.chip.setAttribute('visibility', 'visible');
+    } else el.chip.setAttribute('visibility', 'hidden');
+    pintarFormas(k);
+    pintarRetos();
+  }
+
+  function pintarFormas(k) {
+    const cc = [k.min, k.q1, k.med, k.q3, k.max].join(',');
+    if (cc !== cajaVistas) { cajaVistas = cc; vistas = new Set(); }
+    vistas.add(clave(v));
+    const total = formasPosibles(k);
+    $('formas').innerHTML = total === 1
+      ? 'Esta caja no deja mover a nadie: solo cabe <b>una</b> forma. Separa un poco los cuartiles.'
+      : `Con minutos enteros, en esta caja caben <b>${miles(total)}</b> formas distintas de repartir a los 11 pacientes. Llevas vistas <b>${miles(vistas.size)}</b>.`;
+    $('b-forma').disabled = total === 1;
+  }
+
+  // ---------- retos y comentario ----------
+  function pintarRetos() {
+    $('retos').innerHTML = RETOS.map((r, j) => `
+      <li class="reto${hecho[j] ? ' hecho' : ''}" id="reto-${j + 1}" data-hecho="${hecho[j]}">
+        <span class="casilla" aria-hidden="true">${hecho[j] ? '✔' : ''}</span>
+        <b>${j + 1}. ${r.titulo}<span class="saltar">${hecho[j] ? ' (conseguido)' : ' (pendiente)'}</span></b>
+        <p class="ayuda">${r.meta} ${hecho[j] ? '' : r.ayuda}</p>
+        <p class="porque">${porque[j]}</p>
+      </li>`).join('');
+    $('v-marcador').textContent = `· ${hecho.filter(Boolean).length} de 3 ✔`;
+    $('leccion').hidden = !hecho.every(Boolean);
+    $('v-comentario').textContent = comentario();
+  }
+  /** `deMano`: el cambio lo ha hecho la persona arrastrando o con el teclado (no un botón de hospital ni «otra forma»). */
+  function revisarRetos(deMano) {
+    if (!movido) return;
+    const k = caja(v);
+    let nuevoLogro = -1;
+    RETOS.forEach((r, j) => {
+      if (hecho[j] || (r.mano && !deMano)) return;
+      if (r.vale(k)) { hecho[j] = true; porque[j] = r.porque(k); nuevoLogro = j; }
+    });
+    if (nuevoLogro >= 0) { logro = { j: nuevoLogro, en: clave(v) }; aviso = ''; }
+    pintarRetos();
+  }
+  const esAzul = () => clave(v) === clave(AZUL), esCoral = () => clave(v) === clave(CORAL);
+  function comentario() {
+    if (logro && logro.en === clave(v)) {
+      if (hecho.every(Boolean)) return '¡Tres de tres! La caja sale de cinco números, un punto solo queda suelto si pasa la valla, y en la misma caja caben datos muy distintos.';
+      return porque[logro.j].replace(/^✔ /, `¡Reto ${logro.j + 1} conseguido! `);
+    }
+    if (aviso) return aviso;
+    const k = caja(v);
+    if (esAzul()) return 'Este es el Hospital Azul: una caja estrecha, de 35 a 45 minutos, y un paciente que esperó 120 suelto a la derecha. Arrastra los bordes de la caja, la raya o a cualquier paciente.';
+    if (esCoral()) return 'El Hospital Coral: la misma mediana, 40, pero una caja de 20 a 70 minutos. Su valla de arriba está en 145, así que el de 110 no es atípico. Prueba «Otra forma, misma caja».';
+    const at = k.atipicos.length
+      ? `${k.atipicos.length === 1 ? 'Un paciente pasa' : `${k.atipicos.length} pacientes pasan`} las vallas (${fmt(k.vInf)} y ${fmt(k.vSup)}): ${k.atipicos.length === 1 ? 'es atípico' : 'son atípicos'}.`
+      : `Nadie pasa las vallas (${fmt(k.vInf)} y ${fmt(k.vSup)}): no hay atípicos.`;
+    return `La mitad del medio esperó entre ${fmt(k.q1)} y ${fmt(k.q3)} minutos: una caja de ${fmt(k.ric)} de ancho, con la mediana en ${fmt(k.med)}. ${at}`;
+  }
+
+  // ---------- cambios ----------
+  function cambiar(nuevosV, deMano) {
+    if (clave(nuevosV) === clave(v) && nuevosV.every((x, i) => x === v[i])) return false;
+    v = nuevosV; movido = true; aviso = '';
+    if (logro && logro.en !== clave(v)) logro = null;
+    pintar();
+    return true;
+  }
+  /** Reparte los valores ordenados entre los pacientes en el mismo orden que tenían (cada punto sigue siendo el mismo paciente). */
+  function asignar(ordenados) {
+    const orden = v.map((x, i) => i).sort((a, b) => v[a] - v[b] || a - b);
+    const n = v.slice();
+    orden.forEach((i, j) => { n[i] = ordenados[j]; });
+    return n;
+  }
+  function moverPunto(i, min) {
+    let t = Math.round(Math.min(Math.max(min, 0), MAX));
+    // imán en las vallas (si caen en minuto entero): así se puede dejar a alguien justo en la valla con el dedo
+    const otros = v.slice(); otros[i] = t;
+    const k = caja(otros);
+    [k.vInf, k.vSup].forEach((val) => { if (Number.isInteger(val) && Math.abs(min - val) <= 1.2) t = val; });
+    const n = v.slice(); n[i] = t;
+    return cambiar(n, true);
+  }
+  function moverAsa(q, min, desde) {
+    return cambiar(asignar(moverCuartil(desde, q, min)), true);
+  }
+
+  // ---------- arrastrar ----------
+  const posDe = (ev) => {
+    const r = svg.getBoundingClientRect(), esc = geo.ancho / r.width;
+    return { x: (ev.clientX - r.left) * esc, y: (ev.clientY - r.top) * esc };
+  };
+  function buscar(p) {
+    const k = caja(v);
+    if (p.y >= geo.cajaArr - 36 && p.y <= geo.cajaAba + 10) {
+      // asas: la más cercana; si están en el mismo sitio, se decide con el primer movimiento
+      const d = ['q1', 'med', 'q3'].map((q) => ({ q, d: Math.abs(xm(k[q]) - p.x) + (q === 'med' && p.y < geo.cajaArr ? -6 : 0) }));
+      const mejor = Math.min(...d.map((o) => o.d));
+      if (mejor > 26) return null;
+      const empatadas = d.filter((o) => o.d - mejor < 2).map((o) => o.q);
+      return { tipo: 'asa', q: empatadas.length === 1 ? empatadas[0] : null, empatadas };
+    }
+    if (p.y > geo.cajaAba + 10 && p.y <= geo.eje + 14) {
+      const ys = apilar();
+      let mejor = null;
+      v.forEach((x, i) => {
+        const d = Math.hypot(xm(x) - p.x, ys[i] - p.y);
+        if (d < 30 && (!mejor || d < mejor.d)) mejor = { i, d };
+      });
+      return mejor ? { tipo: 'punto', i: mejor.i } : null;
+    }
+    return null;
+  }
+  svg.addEventListener('pointerdown', (ev) => {
+    const p = posDe(ev), b = buscar(p);
+    if (!b) return;
+    ev.preventDefault();
+    arrastre = { ...b, id: ev.pointerId, x0: p.x, desde: v.slice() };
+    svg.setPointerCapture(ev.pointerId);
+    $('grafico').classList.add('arrastrando');
+    clearTimeout(espera);
+    if (b.tipo === 'punto') { el.puntos[b.i].focus({ preventScroll: true }); moverPunto(b.i, mx(p.x)); }
+    else if (b.q) { el.asas[b.q].focus({ preventScroll: true }); pintar(); }
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (!arrastre || ev.pointerId !== arrastre.id) return;
+    const p = posDe(ev);
+    if (arrastre.tipo === 'punto') { moverPunto(arrastre.i, mx(p.x)); return; }
+    if (!arrastre.q) {                                               // asas empatadas: hacia la izquierda, la de abajo; hacia la derecha, la de arriba
+      const dx = p.x - arrastre.x0;
+      if (Math.abs(dx) < 3) return;
+      const e = arrastre.empatadas;
+      arrastre.q = dx < 0 ? e[0] : e[e.length - 1];
+      el.asas[arrastre.q].focus({ preventScroll: true });
+    }
+    moverAsa(arrastre.q, mx(p.x), arrastre.desde);
+  });
+  const soltar = (ev) => {
+    if (!arrastre || ev.pointerId !== arrastre.id) return;
+    arrastre = null;
+    $('grafico').classList.remove('arrastrando');
+    pintar();
+    revisarRetos(true);
+  };
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+
+  // ---------- teclado ----------
+  let espera = null;
+  const PASOS = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
+  function trasTecla(hay) { if (hay) { clearTimeout(espera); espera = setTimeout(() => revisarRetos(true), 450); } }
+  function tecladoPunto(ev) {
+    const i = +ev.currentTarget.dataset.i, paso = PASOS[ev.key];
+    let hay = false;
+    if (paso) { const n = v.slice(); n[i] = Math.min(Math.max(v[i] + paso, 0), MAX); hay = cambiar(n, true); }
+    else if (ev.key === 'Home') { const n = v.slice(); n[i] = 0; hay = cambiar(n, true); }
+    else if (ev.key === 'End') { const n = v.slice(); n[i] = MAX; hay = cambiar(n, true); }
+    else return;
+    ev.preventDefault(); trasTecla(hay);
+  }
+  function tecladoAsa(ev) {
+    const q = ev.currentTarget.dataset.q, paso = PASOS[ev.key];
+    if (!paso) return;
+    ev.preventDefault();
+    trasTecla(moverAsa(q, caja(v)[q] + paso, v));
+  }
+
+  // ---------- botones ----------
+  $('b-forma').onclick = () => {
+    const actual = clave(v);
+    let n = null;
+    for (let intento = 0; intento < 30; intento++) {
+      const prueba = otraForma(v, patron);
+      if (clave(prueba) !== actual) { n = prueba; break; }
+    }
+    const nombre = PATRONES[patron % PATRONES.length].nombre;
+    patron++;
+    if (!n) { aviso = 'Con esta caja casi no hay sitio para moverse. Separa un poco los cuartiles y vuelve a probar.'; pintarRetos(); return; }
+    cambiar(asignar(n), false);
+    aviso = `Otra forma: ${nombre}. Los cinco números no han cambiado, así que la caja es la misma.`;
+    revisarRetos(false);
+    pintarRetos();
+  };
+  $('b-vallas').onclick = () => {
+    vallas = !vallas;
+    $('b-vallas').setAttribute('aria-pressed', vallas);
+    $('b-vallas').textContent = vallas ? 'Ocultar las vallas' : 'Ver las vallas';
+    pintar();
+  };
+  const cargar = (datos) => { logro = null; aviso = ''; cambiar(datos.slice(), false); pintar(); };
+  $('b-azul').onclick = () => cargar(AZUL);
+  $('b-coral').onclick = () => cargar(CORAL);
+
+  new ResizeObserver(() => {
+    $('grafico').classList.add('sin-anim');
+    medir(); base(); pintar();
+    requestAnimationFrame(() => requestAnimationFrame(() => $('grafico').classList.remove('sin-anim')));
+  }).observe($('grafico'));
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d432578ac00f445d86047dc522d7f8a1"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
