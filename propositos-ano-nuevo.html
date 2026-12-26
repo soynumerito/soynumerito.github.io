@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Mejoraste o ibas a mejorar igual? · Soy Numerito</title>
+<meta name="description" content="Vida Real: ¿Tu propósito funciona o ibas a mejorar igual? Qué es la regresión a la media, contado con los pasos al día de Marta: por qué después de una semana horrible casi siempre viene una mejor, por qué parece que la bronca funciona y el error del antes y el después. Y cómo saber si un cambio funciona de verdad: tu nivel habitual, un grupo de comparación y la media móvil de 7 días.">
+<meta property="og:title" content="¿Mejoraste o ibas a mejorar igual? · Soy Numerito">
+<meta property="og:description" content="Vida Real: ¿Tu propósito funciona o ibas a mejorar igual? Qué es la regresión a la media, contado con los pasos al día de Marta: por qué después de una semana horrible casi siempre viene una mejor, por qué parece que la bronca funciona y el error del antes y el después. Y cómo saber si un cambio funciona de verdad: tu nivel habitual, un grupo de comparación y la media móvil de 7 días.">
+<meta property="og:url" content="https://soynumerito.com/propositos-ano-nuevo">
+<meta property="og:image" content="https://soynumerito.com/mini_prop.jpg">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  .ventana { background: var(--blanco); border: var(--borde); border-radius: 20px; box-shadow: var(--sombra); overflow: hidden; overflow: clip; }
+  .ventana-barra { background: var(--tinta); color: var(--papel); display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 15px; }
+  .ventana-barra i { width: 12px; height: 12px; border-radius: 50%; display: block; flex: none; }
+  .ventana-barra span { margin-left: 8px; }
+  .ventana-cuerpo { padding: 16px 16px 0; display: grid; gap: 12px; min-width: 0; }
+
+  .estado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 16px; }
+  .estado .semana { background: var(--amarillo); border: 3px solid var(--tinta); border-radius: 999px; padding: 2px 12px; font-weight: 800; }
+  .estado .leyenda { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .estado .leyenda i { display: inline-block; width: 28px; border-top: 3px dashed var(--tinta); }
+  .estado .leyenda-barras { display: inline-flex; align-items: center; gap: 6px; color: var(--gris); font-size: 14px; }
+  .estado .leyenda-barras s { display: inline-block; width: 12px; height: 14px; border: 2px solid var(--tinta); border-radius: 3px 3px 0 0; background: var(--linea); text-decoration: none; }
+  .estado .leyenda-barras s.nueva { background: var(--azul); }
+  .estado .leyenda-barras[hidden] { display: none; }
+  .estado .otra { margin-left: auto; font-size: 14px; padding: 5px 12px; }
+  .pista { color: var(--gris); font-size: 14px; margin: 0; }
+
+  /* Las veinte personas */
+  .gente { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 520px) { .gente { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; } }
+  @media (min-width: 900px) { .gente { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+  .gente li { min-width: 0; }
+  .persona { font: inherit; color: var(--tinta); width: 100%; min-width: 0; background: var(--papel); border: 3px solid var(--tinta); border-radius: 14px;
+    padding: 6px 4px 6px; display: grid; gap: 2px; cursor: pointer; text-align: center; touch-action: manipulation; position: relative; }
+  .persona:hover { background: #FFF6DA; }
+  .persona[aria-pressed="true"] { border-color: var(--coral); box-shadow: 0 0 0 3px var(--coral); background: #FFE9E2; }
+  .persona .quien { display: grid; justify-items: center; gap: 1px; min-width: 0; }
+  .persona .quien svg { width: 18px; height: 24px; }
+  .persona .nombre { font-size: 13px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  @media (max-width: 420px) { .persona .nombre { font-size: 12px; letter-spacing: -0.01em; } }
+  .grafica { position: relative; height: 92px; margin: 2px 2px 0; border-bottom: 3px solid var(--tinta); }
+  .barras { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+  .barra { width: 38%; max-width: 26px; border: 2px solid var(--tinta); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--azul); transition: height .45s ease; }
+  .barra.antes { background: var(--linea); }
+  .barra.horrible { background: var(--coral); }
+  .barra[hidden] { display: none; }
+  .media-linea { position: absolute; left: -4px; right: -4px; border-top: 3px dashed var(--tinta); transition: bottom .45s ease; pointer-events: none; }
+  .flecha { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap;
+    border: 2px solid var(--tinta); border-radius: 999px; padding: 2px 5px; background: var(--verde); color: var(--tinta); font-variant-numeric: tabular-nums; z-index: 1; }
+  .flecha.baja { background: var(--coral); color: var(--blanco); }
+  .flecha.igual { background: var(--blanco); }
+  .flecha[hidden] { display: none; }
+  .cifras { display: grid; line-height: 1.15; font-variant-numeric: tabular-nums; min-height: 32px; align-content: start; }
+  .cifras .antes { font-size: 11px; color: var(--gris); font-weight: 700; }
+  .cifras b { font-size: 15px; }
+  .cifras b.horrible { color: #C9341A; }
+
+  .controles { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: var(--blanco); border-top: 3px solid var(--tinta);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .boton.siguiente { font-size: 19px; padding: 12px 24px; box-shadow: 4px 4px 0 var(--tinta); }
+  .resumen-marcadas { margin: 0; font-size: 15px; font-weight: 700; flex: 1 1 220px; min-width: 0; font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .ventana-cuerpo { padding: 12px 10px 0; }
+    .ventana-barra { font-size: 13px; }
+    .controles { margin: 0 -10px; padding: 8px 10px 8px; gap: 6px; }
+    .resumen-marcadas { font-size: 14px; }
+    .boton.siguiente { flex: 1 1 auto; font-size: 18px; padding: 11px 16px; }
+    .grafica { height: 80px; }
+  }
+
+  .comentario { display: flex; gap: 14px; align-items: flex-end; margin: 26px 0 0; }
+  .comentario svg { width: 64px; flex: none; }
+  .burbuja { position: relative; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 12px 16px;
+    box-shadow: 4px 4px 0 var(--tinta); font-size: 17px; min-width: 0; margin: 0; }
+  .burbuja::before { content: ''; position: absolute; left: -14px; bottom: 16px; border: 7px solid transparent; border-right: 10px solid var(--tinta); }
+
+  /* Retos */
+  .retos { margin-top: 30px; display: grid; gap: 14px; }
+  .retos > h2 { margin: 0; font-size: 26px; }
+  .retos > p { margin: 0; }
+  .lista-retos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .reto { background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; align-content: start; min-width: 0; }
+  .reto > * { min-width: 0; }
+  .reto.hecho { background: #E3F7EC; }
+  .casilla { grid-row: span 4; width: 40px; height: 40px; border: 4px solid var(--tinta); border-radius: 10px; background: var(--blanco);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; line-height: 1; color: var(--tinta); }
+  .reto.hecho .casilla { background: var(--verde); }
+  .reto b { font-size: 18px; line-height: 1.25; }
+  .reto .ayuda { font-size: 15px; color: var(--gris); margin: 0; }
+  .reto .porque { font-size: 15px; margin: 2px 0 0; font-weight: 700; }
+  .reto .porque:empty { display: none; }
+  .reto .porque.otra-vez { color: #B02E14; }
+  .reto .boton { justify-self: start; font-size: 14px; padding: 5px 12px; margin-top: 4px; }
+  .marcador { font-weight: 800; }
+  .leccion { background: var(--verde); border: var(--borde); border-radius: 18px; box-shadow: var(--sombra); padding: 14px 18px; margin: 0; font-size: 18px; font-weight: 700; }
+  .leccion[hidden] { display: none; }
+
+  .no-dice { margin-top: 30px; background: var(--blanco); border: var(--borde); border-radius: 18px; padding: 14px 18px; display: grid; gap: 8px; }
+  .no-dice h2 { margin: 0; }
+  .no-dice p { margin: 0; }
+  .no-dice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+  .cuentas { margin-top: 26px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--blanco); padding: 10px 16px; }
+  .cuentas summary { font-weight: 800; font-size: 18px; cursor: pointer; }
+  .cuentas p { margin: 10px 0 0; }
+  .estrecho { max-width: 1028px; }
+</style>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d432578ac00f445d86047dc522d7f8a1"}'></script><!-- End Cloudflare Web Analytics -->
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header class="sitio-cabecera">
+  <div class="ancho">
+    <a class="logo" href="./"><svg viewBox="0 0 220 300" aria-hidden="true"><path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="14" stroke-linejoin="round"/></svg>soy numerito</a>
+    <nav class="menu" aria-label="Principal">
+      <a href="./#episodios">Episodios</a>
+      <a href="./#simuladores">Simuladores</a>
+      <a href="./#juegos">Juegos</a>
+      <a class="boton coral" href="https://ko-fi.com/soynumerito"><span class="solo-ancho">Invítame a un café</span><span class="solo-movil">Café ☕</span></a>
+    </nav>
+  </div>
+</header>
+<main id="contenido" class="ancho estrecho episodio" data-publica="2026-12-30T18:00:00+01:00">
+  <p class="migas"><a href="./#episodios">Episodios</a> / Numerito en la Vida Real / Vida Real</p>
+  <h1>¿Mejoraste o ibas a mejorar igual? Regresión a la media</h1>
+  <div class="video"><div data-antes><div class="mini"><img src="mini_prop.jpg" alt="" loading="lazy"></div></div><div data-despues hidden><button class="mini" type="button" data-video="qvc-oeOnF4o" aria-label="Reproducir el vídeo: ¿Mejoraste o ibas a mejorar igual? Regresión a la media"><img src="mini_prop.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4 L20 12 L6 20 Z" fill="#FFFFFF" stroke="#141414" stroke-width="2" stroke-linejoin="round"/></svg></span></button></div></div>
+  <p class="nota-video"><span data-antes>El vídeo se estrena en YouTube el 30 de diciembre. Mientras, ya puedes jugar con el simulador.</span><span data-despues hidden>El vídeo es de YouTube y solo se carga cuando pulsas play.</span></p>
+  <div data-despues hidden><ul class="capitulos" aria-label="Capítulos"><li><button type="button" data-seg="0"><b>0:00</b>El doble de pasos</button></li><li><button type="button" data-seg="16"><b>0:16</b>Marta y sus pasos</button></li><li><button type="button" data-seg="43"><b>0:43</b>La idea en una frase: regresión a la media</button></li><li><button type="button" data-seg="57"><b>0:57</b>Lo de siempre más lo que te toca</button></li><li><button type="button" data-seg="83"><b>1:23</b>La oficina: diez personas que no cambian nada</button></li><li><button type="button" data-seg="129"><b>2:09</b>El castigo y el premio (Kahneman)</button></li><li><button type="button" data-seg="164"><b>2:44</b>Error común: el antes y el después</button></li><li><button type="button" data-seg="209"><b>3:29</b>¿Sirve tu esfuerzo? Línea base y media móvil</button></li><li><button type="button" data-seg="280"><b>4:40</b>Resumen en 3 puntos</button></li><li><button type="button" data-seg="299"><b>4:59</b>Cierre y pregunta</button></li></ul></div>
+
+  <section style="margin-top:36px;display:grid;gap:16px">
+    <h2 class="titulo-seccion">El episodio en 3 ideas</h2>
+    <div class="ideas"><div class="idea"><span class="num" style="background:#FFD23F">1</span><b>Lo de siempre más lo que te toca</b><span>Cada semana es tu nivel habitual más la suerte de esa semana. Tras una semana extrema, lo normal es volver cerca de lo habitual sin cambiar nada: eso es la regresión a la media.</span></div><div class="idea"><span class="num" style="background:#22C27A">2</span><b>El antes y el después engaña</b><span>Si empiezas justo tras tu peor semana, parte de la mejora llega sola. Sin comparar, el mérito parece todo del cambio.</span></div><div class="idea"><span class="num" style="background:#FF5A36">3</span><b>Compara y mira varias semanas</b><span>Para saber si algo funciona, compáralo con tu nivel habitual y con gente que no lo hizo, y mira la media de 7 días durante varias semanas. No dice que tu esfuerzo no valga: dice cómo comprobarlo.</span></div></div>
+  </section>
+
+  <section class="ahora-tu" aria-labelledby="t-sim">
+    <span class="antetitulo">Ahora tú</span>
+    <h2 id="t-sim">Juega con «La semana horrible»</h2>
+    <p class="entradilla">Aquí hay veinte personas. Cada barra son los pasos que dio de media al día esta semana. Nadie cambia nada de una semana a otra: solo cambia la suerte. Marca a quien quieras y pulsa Semana siguiente para ver qué pasa.</p>
+  <div class="ventana">
+    <div class="ventana-barra" aria-hidden="true"><i style="background:var(--coral)"></i><i style="background:var(--amarillo)"></i><i style="background:var(--verde)"></i><span>Simulador · La semana horrible</span></div>
+    <div class="ventana-cuerpo">
+      <div class="estado">
+        <span class="semana" id="v-semana">Semana 1</span>
+        <span class="leyenda"><i aria-hidden="true"></i><span id="v-media"></span></span>
+        <span class="leyenda-barras" id="leyenda-barras" hidden><s aria-hidden="true"></s>semana anterior <s class="nueva" aria-hidden="true"></s>esta semana</span>
+        <button class="boton otra" id="b-otra" type="button">↺ Empezar de nuevo</button>
+      </div>
+      <p class="pista">Toca a una persona para marcarla (borde rojo); otro toque la desmarca. Las barras rojas son semanas de menos de 4.000 pasos.</p>
+
+      <ul class="gente" id="gente" aria-label="Las veinte personas"></ul>
+
+      <div class="controles">
+        <button class="boton coral siguiente" id="b-siguiente" type="button">Semana siguiente →</button>
+        <p class="resumen-marcadas" id="v-marcadas" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="comentario">
+    <svg viewBox="0 0 220 300" aria-hidden="true">
+      <path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>
+      <ellipse cx="102" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="106" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="140" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="144" cy="136" r="8" fill="#141414"/>
+      <ellipse cx="94" cy="166" rx="9" ry="6" fill="#FF8A8A"/><ellipse cx="150" cy="166" rx="9" ry="6" fill="#FF8A8A"/>
+      <path d="M110 164 Q122 180 134 164" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <p class="burbuja" id="v-comentario" aria-live="polite"></p>
+  </div>
+
+  <section class="retos" aria-labelledby="t-retos">
+    <h2 id="t-retos">Tres retos <span class="marcador" id="v-marcador"></span></h2>
+    <p>Cada reto se marca solo con un ✔ cuando lo consigues.</p>
+    <ol class="lista-retos" id="retos"></ol>
+    <p class="leccion" id="leccion" hidden>¡Tres de tres! Tras un extremo, de vuelta a lo habitual. Para saber si algo funciona, compara y mira varias semanas.</p>
+  </section>
+
+  <section class="no-dice" aria-labelledby="t-no-dice">
+    <h2 id="t-no-dice">Lo que esto no dice</h2>
+    <ul>
+      <li><b>No dice que tu esfuerzo no sirva.</b> Dice que, si empiezas justo después de una semana horrible, parte de la mejora llega sola.</li>
+      <li><b>No es que la suerte «se compense».</b> La suerte de una semana no sabe nada de la anterior: lo raro es que dos semanas extremas vengan seguidas.</li>
+      <li><b>Para saber si algo funciona:</b> compáralo con tu nivel habitual de varias semanas, con gente parecida que no lo hizo, y mira la media de 7 días durante varias semanas.</li>
+    </ul>
+  </section>
+
+  <details class="cuentas">
+    <summary>Cómo funciona por dentro</summary>
+    <p>Cada persona tiene un <b>nivel habitual</b> que no se ve: de media 7.500 pasos al día, unas personas más y otras menos (desviación típica de 1.500). Cada semana a ese nivel se le suma su <b>suerte</b>: un número al azar alrededor de 0, con desviación típica de 1.500 (un catarro, una boda, una semana de lluvia…).</p>
+    <p>La cifra de la semana es nivel habitual más suerte, redondeada a centenas y nunca por debajo de 1.000. El nivel habitual no cambia nunca: solo cambia la suerte.</p>
+    <p>Quien tiene la peor semana suele tener a la vez un nivel algo bajo y mala suerte. La semana siguiente conserva su nivel, pero la suerte vuelve a sortearse: por eso, de media, sube. Con los mejores pasa lo contrario.</p>
+  </details>
+
+  
+    <p class="pie" style="border-top:0;margin-top:20px;padding-top:0"><span>Personas y datos inventados para el ejemplo.</span><span>© 2026 Soy Numerito. Todos los derechos reservados: no se permite copiar ni reutilizar este simulador, sus textos ni sus diseños sin permiso por escrito.</span><span><a href="propositos">Abrir el simulador solo, a pantalla completa →</a></span></p>
+  </section>
+
+  <div class="siguiente">
+    <a class="tarjeta" href="./#episodios">
+      <span style="display:grid;gap:4px;min-width:0;padding:6px"><span class="antetitulo">Siguiente episodio</span><span class="tarjeta-titulo">Llega uno nuevo cada semana. Mira todos los episodios →</span></span>
+    </a>
+    <div class="caja-cafe"><b>¿Te ha servido este episodio?</b><a class="boton coral " href="https://ko-fi.com/soynumerito">Invita a Numerito a un café</a></div>
+  </div>
+</main>
+<div style="height:48px"></div>
+<section id="apoyar" class="franja amarilla">
+  <div class="ancho apoyar">
+    <svg viewBox="0 0 220 300" aria-hidden="true"><path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFFFFF" stroke="#141414" stroke-width="7" stroke-linejoin="round"/><path d="M86 136 Q102 120 118 136" fill="none" stroke="#141414" stroke-width="8" stroke-linecap="round"/><ellipse cx="140" cy="132" rx="15" ry="19" fill="#fff" stroke="#141414" stroke-width="5"/><circle cx="144" cy="136" r="8" fill="#141414"/><ellipse cx="94" cy="166" rx="9" ry="6" fill="#FF8A8A"/><ellipse cx="150" cy="166" rx="9" ry="6" fill="#FF8A8A"/><path d="M106 162 Q124 184 142 160" fill="none" stroke="#141414" stroke-width="6" stroke-linecap="round"/></svg>
+    <div>
+      <h2>¿Te ha servido? Invita a Numerito a un café</h2>
+      <p>Los vídeos y los simuladores son gratis y lo seguirán siendo. Si quieres ayudar a que salga uno nuevo cada semana, puedes hacerlo aquí.</p>
+    </div>
+    <a class="boton coral grande" href="https://ko-fi.com/soynumerito">Invita a Numerito a un café</a>
+  </div>
+</section>
+<footer class="sitio-pie">
+  <div class="ancho">
+    <div class="redes">
+      <a class="boton" href="https://www.youtube.com/@soynumerito">YouTube</a>
+      <a class="boton" href="https://www.tiktok.com/@soynumerito">TikTok</a>
+      <a class="boton" href="https://www.instagram.com/soynumerito">Instagram</a>
+    </div>
+    <small>Estadística que se entiende. Esta web no usa cookies; los vídeos de YouTube solo se cargan si pulsas play.<br>© 2026 Soy Numerito. Todos los derechos reservados: no se permite copiar ni reutilizar los vídeos, textos, simuladores, diseños ni la mascota Numerito sin permiso por escrito.</small>
+  </div>
+</footer>
+<script>
+// ---- CÁLCULOS (sin nada de la página: las pruebas los cargan con node) ----
+const Semanas = (() => {
+  const NIVEL_MEDIA = 7500, NIVEL_DT = 1500, SUERTE_DT = 1500;   // apartado 4 de episodios/esp_propositos/calculos.py
+  const MINIMO = 1000, HORRIBLE = 4000, TOPE = 14000;            // TOPE: altura máxima de la barra (más arriba se recorta)
+  const NOMBRES = ['Ana', 'Luis', 'Sara', 'Pablo', 'Irene', 'Jorge', 'Nuria', 'Hugo', 'Elena', 'Óscar',
+    'Marta', 'Diego', 'Lucía', 'Raúl', 'Carmen', 'Iván', 'Paula', 'Sergio', 'Alba', 'Toni'];
+  /** Número al azar con distribución normal (media 0, desviación típica 1), método de Box-Muller. */
+  function normal(rng) {
+    let u = 0;
+    while (u === 0) u = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+  }
+  const redondea = (x) => Math.max(MINIMO, Math.round(x / 100) * 100);
+  const crearGente = (rng) => NOMBRES.map((nombre) => ({ nombre, nivel: NIVEL_MEDIA + NIVEL_DT * normal(rng) }));
+  /** Una semana: nivel habitual de cada persona + suerte nueva. */
+  const semana = (gente, rng) => gente.map((p) => redondea(p.nivel + SUERTE_DT * normal(rng)));
+  const media = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+  /** Índices de las k personas con peor (o mejor) semana. */
+  function extremos(v, k, peores) {
+    const orden = v.map((x, i) => i).sort((a, b) => (peores ? v[a] - v[b] : v[b] - v[a]) || a - b);
+    return orden.slice(0, k);
+  }
+  /** ¿La selección son justo los tres peores (o mejores)? Con empates vale cualquiera de los empatados. */
+  function sonExtremos(sel, v, peores) {
+    if (sel.length !== 3) return false;
+    const dentro = sel.map((i) => v[i]), fuera = v.filter((x, i) => !sel.includes(i));
+    return peores ? Math.max(...dentro) <= Math.min(...fuera) : Math.min(...dentro) >= Math.max(...fuera);
+  }
+  /** Generador con semilla (solo para las pruebas). */
+  function semilla(s) {
+    return () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  /** 7500 → «7.500» (toLocaleString no pone punto en los números de cuatro cifras). */
+  const fmt = (x) => { const n = Math.round(x); return (n < 0 ? '−' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const conSigno = (x) => (Math.round(x) > 0 ? '+' : '') + fmt(x);
+  return { NIVEL_MEDIA, NIVEL_DT, SUERTE_DT, MINIMO, HORRIBLE, TOPE, NOMBRES, normal, redondea, crearGente, semana, media, extremos, sonExtremos, semilla, fmt, conSigno };
+})();
+// ---- FIN CÁLCULOS ----
+(() => {
+  const { HORRIBLE, TOPE, crearGente, semana, media, extremos, sonExtremos, fmt, conSigno } = Semanas;
+  const $ = (id) => document.getElementById(id);
+  const rng = Math.random;
+  let gente, actual, antes, num, marcadas, logro, aviso;
+  const hecho = [false, false, false], porque = ['', '', ''];
+
+  const RETOS = [
+    { titulo: 'Encuentra la semana horrible',
+      ayuda: 'Pulsa Semana siguiente hasta que alguien baje de 4.000 pasos.' },
+    { titulo: 'Los peores suben solos',
+      ayuda: 'Marca a los tres con peor semana y pulsa Semana siguiente. Se marca si su media sube: lo normal es que sí.',
+      peores: true },
+    { titulo: 'Los mejores bajan solos',
+      ayuda: 'Marca a los tres con mejor semana y pulsa Semana siguiente. Se marca si su media baja: lo normal es que sí.',
+      peores: false },
+  ];
+
+  // ---------- caritas: el «1» de Numerito en pequeño; la boca depende de la semana ----------
+  const CUERPO = '<path d="M70 40 Q118 4 140 18 Q156 28 156 60 L156 228 L190 228 Q206 228 206 246 L206 262 Q206 280 188 280 L46 280 Q28 280 28 262 L28 246 Q28 228 46 228 L82 228 L82 96 Q66 104 52 100 Q34 94 36 76 Q38 58 70 40 Z" fill="#FFD23F" stroke="#141414" stroke-width="14" stroke-linejoin="round"/>'
+    + '<circle cx="104" cy="134" r="13" fill="#141414"/><circle cx="142" cy="134" r="13" fill="#141414"/>';
+  const BOCA = {
+    triste: '<path d="M104 182 Q123 164 142 182" fill="none" stroke="#141414" stroke-width="10" stroke-linecap="round"/>',
+    normal: '<path d="M106 170 Q123 182 140 170" fill="none" stroke="#141414" stroke-width="10" stroke-linecap="round"/>',
+    feliz: '<path d="M100 164 Q123 196 146 164 Z" fill="#141414" stroke="#141414" stroke-width="8" stroke-linejoin="round"/>',
+  };
+  const boca = (x) => (x < 5000 ? 'triste' : x >= 10000 ? 'feliz' : 'normal');
+  const alto = (x) => `${Math.min(x, TOPE) / TOPE * 100}%`;
+
+  // ---------- las tarjetas: se crean una vez y luego solo se actualizan ----------
+  function crearTarjetas() {
+    $('gente').innerHTML = gente.map((p, i) => `
+      <li><button class="persona" type="button" aria-pressed="false" data-i="${i}">
+        <span class="quien"><svg viewBox="0 0 220 300" aria-hidden="true">${CUERPO}<g class="boca"></g></svg><span class="nombre">${p.nombre}</span></span>
+        <span class="grafica" aria-hidden="true">
+          <span class="barras"><span class="barra antes" hidden></span><span class="barra ahora"></span></span>
+          <span class="media-linea"></span>
+          <span class="flecha" hidden></span>
+        </span>
+        <span class="cifras" aria-hidden="true"><span class="antes"></span><b></b></span>
+      </button></li>`).join('');
+    $('gente').querySelectorAll('.persona').forEach((b) => b.addEventListener('click', () => marcar(+b.dataset.i)));
+  }
+
+  function pintar() {
+    const m = media(actual);
+    $('v-semana').textContent = `Semana ${num}`;
+    $('v-media').textContent = `media del grupo: ${fmt(m)} pasos`;
+    $('leyenda-barras').hidden = !antes;
+    $('gente').querySelectorAll('.persona').forEach((b, i) => {
+      const x = actual[i], marcada = marcadas.has(i);
+      b.setAttribute('aria-pressed', marcada);
+      b.querySelector('.boca').innerHTML = BOCA[boca(x)];
+      const ahora = b.querySelector('.barra.ahora'), ant = b.querySelector('.barra.antes');
+      ahora.style.height = alto(x);
+      ahora.classList.toggle('horrible', x < HORRIBLE);
+      ant.hidden = !antes;
+      if (antes) ant.style.height = alto(antes[i]);
+      b.querySelector('.media-linea').style.bottom = alto(m);
+      const fl = b.querySelector('.flecha');
+      const dif = antes ? x - antes[i] : 0;
+      fl.hidden = !(antes && marcada);
+      fl.className = 'flecha' + (dif > 0 ? '' : dif < 0 ? ' baja' : ' igual');
+      fl.textContent = dif > 0 ? `▲ ${conSigno(dif)}` : dif < 0 ? `▼ ${conSigno(dif)}` : '= 0';
+      b.querySelector('.cifras .antes').textContent = antes ? `antes ${fmt(antes[i])}` : '';
+      const cifra = b.querySelector('.cifras b');
+      cifra.textContent = fmt(x);
+      cifra.classList.toggle('horrible', x < HORRIBLE);
+      b.setAttribute('aria-label', `${gente[i].nombre}: ${fmt(x)} pasos al día esta semana`
+        + (antes ? `; la semana anterior, ${fmt(antes[i])}` : '') + (x < HORRIBLE ? '. Semana horrible' : '') + (marcada ? '. Marcada' : ''));
+    });
+    pintarMarcadas();
+    pintarRetos();
+  }
+
+  function pintarMarcadas() {
+    const sel = [...marcadas];
+    let t;
+    if (!sel.length) t = antes ? 'Marca a alguien para ver su flecha.' : 'Marca a alguien y pulsa Semana siguiente.';
+    else if (!antes) t = `${sel.length === 1 ? '1 marcada' : `${sel.length} marcadas`}: media ${fmt(media(sel.map((i) => actual[i])))} pasos.`;
+    else {
+      const a = media(sel.map((i) => antes[i])), d = media(sel.map((i) => actual[i]));
+      t = `${sel.length === 1 ? 'Tu marcada' : `Tus ${sel.length} marcadas`}: ${fmt(a)} → ${fmt(d)} (${d > a ? '▲' : d < a ? '▼' : '='} ${conSigno(d - a)})`;
+    }
+    $('v-marcadas').textContent = t;
+  }
+
+  function pintarRetos() {
+    $('retos').innerHTML = RETOS.map((r, k) => `
+      <li class="reto${hecho[k] ? ' hecho' : ''}" id="reto-${k + 1}" data-hecho="${hecho[k]}">
+        <span class="casilla" aria-hidden="true">${hecho[k] ? '✔' : ''}</span>
+        <b>${k + 1}. ${r.titulo}<span class="saltar">${hecho[k] ? ' (conseguido)' : ' (pendiente)'}</span></b>
+        <p class="ayuda">${r.ayuda}</p>
+        <p class="porque${!hecho[k] && aviso && aviso.k === k ? ' otra-vez' : ''}">${hecho[k] ? porque[k] : aviso && aviso.k === k ? aviso.t : ''}</p>
+        ${'peores' in r && !hecho[k] ? `<button class="boton" type="button" data-marcar="${k}">Márcalos por mí</button>` : ''}
+      </li>`).join('');
+    $('retos').querySelectorAll('[data-marcar]').forEach((b) => b.addEventListener('click', () => {
+      marcadas = new Set(extremos(actual, 3, RETOS[+b.dataset.marcar].peores));
+      logro = null;
+      pintar();
+      $('v-comentario').textContent = `Ya están marcados: ${lista([...marcadas])}. Ahora pulsa «Semana siguiente».`;
+      $('b-siguiente').focus();
+    }));
+    $('v-marcador').textContent = `· ${hecho.filter(Boolean).length} de 3 ✔`;
+    $('leccion').hidden = !hecho.every(Boolean);
+  }
+
+  // ---------- lo que dice Numerito ----------
+  const lista = (sel) => sel.map((i) => gente[i].nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');
+  function comentario(info) {
+    if (hecho.every(Boolean) && logro !== null) return '¡Tres de tres! Tras un extremo, de vuelta a lo habitual. Para saber si algo funciona, compara y mira varias semanas.';
+    if (logro !== null) return porque[logro].replace(/^✔ /, `¡Reto ${logro + 1} conseguido! `);
+    if (aviso) return aviso.t;
+    if (!antes) return 'Esta es la semana 1. Fíjate en quien ha tenido una semana muy mala o muy buena, márcalo y pulsa «Semana siguiente». ¿Qué crees que le pasará?';
+    const peor = extremos(actual, 1, true)[0];
+    if (actual[peor] < HORRIBLE) return `${gente[peor].nombre} ha tenido una semana horrible: ${fmt(actual[peor])} pasos. Nadie ha cambiado nada: es mala suerte encima de su nivel habitual. Márcala y mira qué pasa la semana que viene.`;
+    if (info && info.sel.length) return `Tus marcadas iban por ${fmt(info.a)} pasos y ahora van por ${fmt(info.d)}. La media del grupo apenas se mueve: ${fmt(media(antes))} → ${fmt(media(actual))}.`;
+    return `Semana ${num}. Los de arriba y los de abajo han cambiado, pero la media del grupo apenas se mueve: ${fmt(media(antes))} → ${fmt(media(actual))}.`;
+  }
+
+  // ---------- interacción ----------
+  function marcar(i) {
+    if (marcadas.has(i)) marcadas.delete(i); else marcadas.add(i);
+    logro = null;
+    pintar();
+  }
+
+  function siguiente() {
+    const prev = actual, sel = [...marcadas];
+    antes = prev;
+    actual = semana(gente, rng);
+    num += 1;
+    logro = null; aviso = null;
+    const info = { sel, a: sel.length ? media(sel.map((i) => prev[i])) : 0, d: sel.length ? media(sel.map((i) => actual[i])) : 0 };
+    // Reto 1: alguien baja de 4.000 en la semana nueva.
+    if (!hecho[0] && Math.min(...actual) < HORRIBLE) {
+      const p = extremos(actual, 1, true)[0];
+      hecho[0] = true; logro = 0;
+      porque[0] = `✔ ${gente[p].nombre} ha bajado a ${fmt(actual[p])} pasos sin cambiar nada: su nivel habitual es el mismo, solo le ha tocado mala suerte.`;
+    }
+    // Retos 2 y 3: marcaron a los tres peores (o mejores) de la semana que acaba de terminar.
+    [1, 2].forEach((k) => {
+      const r = RETOS[k];
+      if (!sonExtremos(sel, prev, r.peores)) return;
+      const bien = r.peores ? info.d > info.a : info.d < info.a;
+      if (bien && !hecho[k]) {
+        hecho[k] = true; logro = k;
+        porque[k] = r.peores
+          ? `✔ ${lista(sel)} iban por ${fmt(info.a)} pasos de media y ahora van por ${fmt(info.d)}. Nadie ha hecho nada distinto: su mala suerte no se ha repetido.`
+          : `✔ ${lista(sel)} iban por ${fmt(info.a)} pasos de media y ahora van por ${fmt(info.d)}. Nadie se ha relajado: su buena suerte no se ha repetido.`;
+      } else if (!bien && !hecho[k]) {
+        aviso = { k, t: r.peores
+          ? `Esta vez no han subido (${fmt(info.a)} → ${fmt(info.d)}): la suerte a veces repite. Marca a los tres peores de esta semana y pruébalo otra vez.`
+          : `Esta vez no han bajado (${fmt(info.a)} → ${fmt(info.d)}): la suerte a veces repite. Marca a los tres mejores de esta semana y pruébalo otra vez.` };
+      }
+    });
+    if (logro !== null) aviso = null;
+    pintar();
+    $('v-comentario').textContent = comentario(info);
+  }
+
+  function empezar() {
+    gente = crearGente(rng);
+    actual = semana(gente, rng);
+    antes = null; num = 1;
+    marcadas = new Set(); logro = null; aviso = null;
+    crearTarjetas();
+    pintar();
+    $('v-comentario').textContent = comentario();
+  }
+
+  $('b-siguiente').addEventListener('click', siguiente);
+  $('b-otra').addEventListener('click', () => {
+    empezar();
+    $('v-comentario').textContent = 'Veinte personas nuevas, cada una con su nivel habitual. Los retos que ya tenías se quedan marcados.';
+  });
+  empezar();
+})();
+</script>
+<script>
+// Cada episodio se muestra a su hora: antes, «se estrena el…»; después, el vídeo. Así se puede subir todo antes.
+(() => {
+  const ahora = Date.now();
+  document.querySelectorAll('[data-publica]').forEach((raiz) => {
+    if (ahora < Date.parse(raiz.dataset.publica)) return;
+    raiz.querySelectorAll('[data-antes]').forEach((x) => x.remove());
+    raiz.querySelectorAll('[data-despues]').forEach((x) => { x.hidden = false; });
+  });
+  document.querySelectorAll('[data-hasta]').forEach((x) => { if (ahora >= Date.parse(x.dataset.hasta)) x.remove(); });
+})();
+</script>
+<script>
+// El vídeo de YouTube no se carga hasta que alguien pulsa play (así no hay cookies antes).
+(() => {
+  const caja = document.querySelector('[data-video]');
+  if (!caja) return;
+  const poner = (seg) => {
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + caja.dataset.video + '?autoplay=1&rel=0' + (seg ? '&start=' + seg : '');
+    f.title = caja.getAttribute('aria-label');
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    const sitio = document.createElement('div');
+    sitio.className = 'mini';
+    sitio.appendChild(f);
+    (document.querySelector('.video .mini') || caja).replaceWith(sitio);
+  };
+  caja.addEventListener('click', () => poner(0));
+  document.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', () => {
+    poner(+b.dataset.seg);
+    document.querySelector('.video').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+})();
+</script>
+</body>
+</html>
